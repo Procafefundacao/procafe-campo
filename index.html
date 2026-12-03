@@ -152,15 +152,17 @@ function modelosPadrao(){return[
   calc:[{code:'REND',nome:'Rendimento (%)',expr:'BENEF/COCO*100',est:true},{code:'LTSC',nome:'Litros por saca',expr:'(LTC*60)/BENEF',est:false},
         {code:'PEN',nome:'Peneira 16 (%)',expr:'P16/BENEF*100',est:true},{code:'PROD',nome:'Produtividade (sc/ha)',expr:'(LIT/4)*PLHA/LTSC',est:true}]}
 ]}
-function expPadrao(nome,nT,bl,ha){return{id:uid(),nome,safra:'',local:'',nTrat:nT,blocos:bl.split(''),tratNomes:[],plantasHa:ha||4762,ordem:'trat',obs:'',avaliacoes:[],u:Date.now()}}
-function estadoInicial(){return{v:1,pin:'1234',modelos:modelosPadrao(),experimentos:[
- expPadrao('Liberfos',5,'ABCD'),expPadrao('Koch',13,'ABC'),expPadrao('Kracht Bio',5,'ABCD'),expPadrao('Bokashi Plantio',6,'ABCD'),
- expPadrao('Plant Defender',5,'ABCD'),expPadrao('Kracht BM',4,'ABCDE'),expPadrao('Unimol',6,'ABCD',4081)]}}
+function expPadrao(nome,nT,bl,ha,id){return{id:id||uid(),nome,safra:'',local:'',nTrat:nT,blocos:bl.split(''),tratNomes:[],plantasHa:ha||4762,ordem:'trat',obs:'',avaliacoes:[],u:Date.now()}}
+const PRE=[['Liberfos',5,'ABCD'],['Koch',13,'ABC'],['Kracht Bio',5,'ABCD'],['Bokashi Plantio',6,'ABCD'],['Plant Defender',5,'ABCD'],['Kracht BM',4,'ABCDE'],['Unimol',6,'ABCD',4081]];
+const preId=n=>'pre-'+n.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+function estadoInicial(){return{v:2,pin:'1234',del:{},sync:{url:'',chave:'',ultimo:0},modelos:modelosPadrao(),experimentos:PRE.map(x=>{const e=expPadrao(x[0],x[1],x[2],x[3],preId(x[0]));e.u=0;return e})}}
 
 /* ---------- armazenamento ---------- */
 const KEY='procafe_avaliacoes_v1';let storageOk=true,S;
 try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):null}catch(e){storageOk=false}
 if(!S)S=estadoInicial();
+if(!S.v||S.v<2){for(const ex of S.experimentos){const p=PRE.find(x=>x[0]===ex.nome);if(p&&!S.experimentos.some(o=>o.id===preId(p[0]))){ex.id=preId(p[0]);if(!ex.avaliacoes.length)ex.u=0}}S.v=2}
+S.del=S.del||{};S.sync=S.sync||{url:'',chave:'',ultimo:0};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true}catch(e){storageOk=false}}
 save();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -321,17 +323,66 @@ function montarXlsx(ex,soAv){const used=new Set(),sheets=[],ords=ordinais(ex),li
 
 /* ---------- download / compartilhar ---------- */
 let dlCap=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>dlCap=d).catch(()=>{})}catch(e){}
-async function entregar(nome,bytes,mime){const blob=new Blob([bytes],{type:mime});
- const file=(()=>{try{return new File([blob],nome,{type:mime})}catch(e){return null}})();
- const opts=[];
- if(file&&navigator.canShare&&navigator.canShare({files:[file]}))opts.push(['Compartilhar (WhatsApp, e-mail, Drive…)',async()=>{try{await navigator.share({files:[file],title:nome})}catch(e){}}]);
- opts.push(['Baixar arquivo',async()=>{if(dlCap){try{await dlCap.save({filename:nome,data:blob});return}catch(e){toast('Download cancelado');return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}]);
- const b=await escolha('Arquivo pronto',esc(nome),opts.map(o=>o[0]));if(b!=null)await opts[b][1]()}
+function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
+async function entregar(nome,bytes,mime){const blob=new Blob([bytes],{type:mime}),url=URL.createObjectURL(blob);
+ let file=null;try{file=new File([blob],nome,{type:mime})}catch(e){}
+ const podeShare=!!(file&&navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]})}catch(e){return false}})());
+ const drive=!!(S.sync.url&&S.sync.chave&&mime===XMIME);
+ const d=modal(`<h3>Arquivo pronto</h3><p style="word-break:break-all">${esc(nome)}</p><div style="display:grid;gap:8px;margin-top:12px">
+  ${drive?'<button class="pri" id="e-drive">Salvar no Google Drive (link para compartilhar)</button>':''}
+  ${podeShare?`<button class="${drive?'':'pri'}" id="e-share">Compartilhar (WhatsApp, e-mail…)</button>`:''}
+  ${dlCap?'<button id="e-dl">Baixar arquivo</button>':`<a id="e-a" href="${url}" download="${esc(nome)}" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--gl);color:var(--ink);font-weight:600;text-decoration:none">Baixar arquivo</a>`}
+  <p id="e-msg" style="font-size:14px;color:var(--mute);margin:4px 0"></p><button class="ghost" id="e-c">Fechar</button></div>`);
+ const msg=t=>d.querySelector('#e-msg').innerHTML=t;
+ d.querySelector('#e-c').onclick=()=>{fechar();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+ const a=d.querySelector('#e-a');if(a)a.onclick=()=>msg('Se não abriu, procure o arquivo na pasta <b>Downloads</b> do celular (app Arquivos).');
+ const dl=d.querySelector('#e-dl');if(dl)dl.onclick=async()=>{try{await dlCap.save({filename:nome,data:blob})}catch(e){msg('Download cancelado.')}};
+ const sh=d.querySelector('#e-share');if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:nome})}catch(e){}};
+ const dr=d.querySelector('#e-drive');if(dr)dr.onclick=async()=>{if(!navigator.onLine)return msg('Sem internet agora. Use “Baixar arquivo” ou tente depois.');
+  dr.disabled=true;msg('Enviando para o Google Drive…');
+  try{const r=await chamarServidor({acao:'planilha',nome,base64:b64(bytes)});
+   msg(`Salvo na pasta <b>Procafé Campo / Planilhas</b> do Google Drive.<br><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--g2);font-weight:700">Abrir no Drive</a>`);
+   const bt=document.createElement('button');bt.textContent='Enviar link da planilha';bt.className='pri';bt.onclick=async()=>{try{if(navigator.share)await navigator.share({title:nome,text:'Planilha '+nome+': '+r.url});else{await navigator.clipboard.writeText(r.url);toast('Link copiado')}}catch(e){}};
+   dr.replaceWith(bt)}catch(e){dr.disabled=false;msg('Não foi possível enviar: '+esc(e.message))}}}
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w-]+/g,'_').replace(/^_|_$/g,'');
 async function exportarXlsx(ex,av){if(!ex.avaliacoes.length){toast('Nenhuma avaliação neste experimento');return}
  try{const b=montarXlsx(ex,av);await entregar(slug(ex.nome+(ex.safra?'_'+ex.safra:'')+(av?'_'+av.titulo:''))+'.xlsx',b,XMIME)}catch(e){console.error(e);toast('Erro ao gerar planilha: '+e.message)}}
+
+/* ---------- sincronização (Google Apps Script) ---------- */
+let syncTimer=null,syncando=false,syncErro='';
+async function chamarServidor(corpo){const r=await fetch(S.sync.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({chave:S.sync.chave,...corpo})});
+ const j=await r.json();if(!j.ok)throw new Error(j.erro==='chave'?'chave da equipe incorreta':(j.erro||'erro no servidor'));return j}
+function agendarSync(ms=4000){if(!S.sync.url)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>sincronizar(),ms)}
+async function sincronizar(manual){if(!S.sync.url||!S.sync.chave||syncando)return;if(!navigator.onLine){syncErro='sem internet';if(manual)toast('Sem internet agora');atualizaSync();return}
+ syncando=true;atualizaSync();
+ try{const j=await chamarServidor({acao:'sync',dados:{experimentos:S.experimentos,modelos:S.modelos,del:S.del}});
+  mesclarDados(S,j.dados);S.sync.ultimo=Date.now();syncErro='';save();if(manual)toast('Sincronizado');
+  if(view.n!=='entry'&&!mstack.length)render()}
+ catch(e){syncErro=e.message||'falha';if(manual)toast('Falha: '+syncErro)}finally{syncando=false;atualizaSync()}}
+function textoSync(){if(!S.sync.url)return'Sincronização da equipe desligada';if(syncando)return'Sincronizando…';
+ const h=S.sync.ultimo?new Date(S.sync.ultimo).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'nunca';
+ return(syncErro?'Não sincronizou ('+syncErro+') · ':'')+'Última sincronização: '+h}
+function atualizaSync(){const el=$('#synct');if(el)el.textContent=textoSync()}
+window.addEventListener('online',()=>agendarSync(1000));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')agendarSync(1500)});
+function formSync(){const d=modal(`<h3>Sincronização da equipe</h3><p style="font-size:14px;color:var(--mute)">Cole o endereço do Google Apps Script (termina em <b>/exec</b>) e a chave da equipe. Todos os celulares com o mesmo endereço e chave compartilham experimentos, modelos e avaliações.</p>
+ <label>Endereço (URL do app da Web)</label><input id="su" value="${esc(S.sync.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+ <label>Chave da equipe</label><input id="sk" value="${esc(S.sync.chave)}" autocapitalize="off" autocorrect="off">
+ <div class="grid2" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Salvar e sincronizar</button>
+ ${S.sync.url?'<button id="lk">Enviar configuração p/ equipe</button><button class="dang" id="off">Desligar</button>':''}</div>`);
+ d.querySelector('#c').onclick=fechar;
+ d.querySelector('#o').onclick=()=>{const u=d.querySelector('#su').value.trim(),k=d.querySelector('#sk').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u))return toast('Endereço inválido');if(!k)return toast('Informe a chave');
+  S.sync.url=u;S.sync.chave=k;save();fechar();sincronizar(true);render()};
+ const off=d.querySelector('#off');if(off)off.onclick=()=>{S.sync.url='';save();fechar();render()};
+ const lk=d.querySelector('#lk');if(lk)lk.onclick=async()=>{const link=location.href.split('#')[0]+'#equipe='+encodeURIComponent(btoa(JSON.stringify({u:S.sync.url,k:S.sync.chave})));
+  const txt='Configuração do app Procafé Campo. Abra este link no celular (no mesmo navegador onde o app está instalado): '+link;
+  try{if(navigator.share)await navigator.share({title:'Configuração Procafé Campo',text:txt});else{await navigator.clipboard.writeText(link);toast('Link copiado')}}catch(e){}}}
+async function lerHashEquipe(){const m=location.hash.match(/^#equipe=(.+)$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+ let c;try{c=JSON.parse(atob(decodeURIComponent(m[1])))}catch(e){return toast('Link de configuração inválido')}
+ const r=await escolha('Ligar sincronização da equipe?','Este celular vai enviar e receber os dados da equipe pelo Google Drive da Fundação.',['Ligar sincronização']);
+ if(r===0){S.sync.url=c.u;S.sync.chave=c.k;save();sincronizar(true);render()}}
 
 /* ---------- modal / toast ---------- */
 let mstack=[];
@@ -363,6 +414,8 @@ function home(){const L=S.experimentos;
   <p>${ex.nTrat} tratamentos × ${ex.blocos.length} blocos · ${n} avaliação${n===1?'':'ões'}${ab?' · '+ab+' em andamento':''}</p></div>${IC.next}</div></div>`}).join(''):'<div class="empty">Nenhum experimento cadastrado.</div>'}
  <div class="grid2" style="margin-top:16px"><button id="novo">+ Novo experimento</button><button id="mods">Modelos de avaliação</button>
  <button id="imp">Importar (backup / experimento)</button><button id="bk">Backup completo</button></div>
+ <div class="card" style="margin-top:16px"><div class="row"><div><h2>Equipe</h2><p id="synct">${esc(textoSync())}</p></div></div>
+ <div class="grid2" style="margin-top:8px">${S.sync.url?'<button class="pri" id="sy">Sincronizar agora</button>':''}<button id="cfgs">${S.sync.url?'Configurar':'Ligar sincronização'}</button></div></div>
  <button class="pri" id="inst" style="width:100%;margin-top:8px">Instalar no celular / compartilhar com a equipe</button>
  <button class="ghost" id="cfg" style="width:100%;margin-top:8px">Alterar senha</button>
  <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.</p>
@@ -370,6 +423,7 @@ function home(){const L=S.experimentos;
  bindTop();document.querySelectorAll('[data-ex]').forEach(c=>c.onclick=()=>go({n:'exp',ex:c.dataset.ex}));
  $('#novo').onclick=async()=>{if(await locked())return;formExp(null)};
  $('#mods').onclick=()=>go({n:'modelos'});
+ const sy=$('#sy');if(sy)sy.onclick=()=>sincronizar(true);$('#cfgs').onclick=async()=>{if(await locked())return;formSync()};
  $('#inst').onclick=()=>{const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),hosted=window.top===window&&location.protocol==='https:',url=location.href.split('#')[0];
   const inst=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
   const d=modal(`<h3>Instalar e compartilhar</h3>
@@ -390,12 +444,18 @@ function home(){const L=S.experimentos;
  $('#cfg').onclick=async()=>{if(await locked())return;const d=modal(`<h3>Alterar senha</h3><label>Nova senha</label><input id="p1" type="password" inputmode="numeric"><label>Repita</label><input id="p2" type="password" inputmode="numeric"><div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Salvar</button></div>`);
   d.querySelector('#c').onclick=fechar;d.querySelector('#o').onclick=()=>{const a=d.querySelector('#p1').value,b=d.querySelector('#p2').value;if(a.length<4)return toast('Use pelo menos 4 caracteres');if(a!==b)return toast('As senhas não conferem');S.pin=a;save();fechar();toast('Senha alterada')}}}
 
-function mergeExp(ex){const cur=E(ex.id);if(!cur){S.experimentos.push(ex);return'novo'}
- for(const av of ex.avaliacoes){const a=A(cur,av.id);if(!a){cur.avaliacoes.push(av);continue}
-  for(const[k,pl]of Object.entries(av.dados)){if(!a.dados[k]||(pl.u||0)>(a.dados[k].u||0))a.dados[k]=pl}a.concluida=a.concluida||av.concluida}
- if((ex.u||0)>(cur.u||0))Object.assign(cur,{...ex,avaliacoes:cur.avaliacoes});return'mesclado'}
+function mesclarDados(B,I){const cp=o=>JSON.parse(JSON.stringify(o));B.experimentos=B.experimentos||[];B.modelos=B.modelos||[];B.del=B.del||{};
+ for(const k in(I.del||{}))B.del[k]=Math.max(B.del[k]||0,I.del[k]);const del=B.del;
+ for(const ex of I.experimentos||[]){if(del[ex.id])continue;const cur=B.experimentos.find(x=>x.id===ex.id);if(!cur){B.experimentos.push(cp(ex));continue}
+  for(const av of ex.avaliacoes||[]){if(del[av.id])continue;const a=cur.avaliacoes.find(x=>x.id===av.id);if(!a){cur.avaliacoes.push(cp(av));continue}
+   for(const k in av.dados){const pl=av.dados[k];if(!a.dados[k]||(pl.u||0)>(a.dados[k].u||0))a.dados[k]=cp(pl)}
+   if((av.mu||0)>(a.mu||0)){a.titulo=av.titulo;a.data=av.data;a.concluida=av.concluida;a.ordemColeta=av.ordemColeta;a.mu=av.mu}}
+  if((ex.u||0)>(cur.u||0)){const avs=cur.avaliacoes;Object.assign(cur,cp(ex));cur.avaliacoes=avs}}
+ for(const m of I.modelos||[]){if(del[m.id])continue;const i=B.modelos.findIndex(x=>x.id===m.id);if(i<0)B.modelos.push(cp(m));else if((m.u||0)>(B.modelos[i].u||0))B.modelos[i]=cp(m)}
+ B.experimentos=B.experimentos.filter(x=>!del[x.id]);for(const ex of B.experimentos)ex.avaliacoes=ex.avaliacoes.filter(a=>!del[a.id]);B.modelos=B.modelos.filter(m=>!del[m.id]);return B}
+const mergeExp=ex=>mesclarDados(S,{experimentos:[ex]});
 function importar(e){const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);let n=0;
-  if(d.tipo==='procafe-backup'){for(const ex of d.experimentos||[]){mergeExp(ex);n++}for(const m of d.modelos||[])if(!S.modelos.find(x=>x.id===m.id))S.modelos.push(m)}
+  if(d.tipo==='procafe-backup'){mesclarDados(S,d);n=(d.experimentos||[]).length}
   else if(d.tipo==='procafe-experimento'){mergeExp(d.experimento);n=1;if(d.modelos)for(const m of d.modelos)if(!S.modelos.find(x=>x.id===m.id))S.modelos.push(m)}
   else if(d.tipo==='procafe-modelo'){if(!S.modelos.find(x=>x.id===d.modelo.id))S.modelos.push(d.modelo);else d.modelo.id=uid(),S.modelos.push(d.modelo);save();toast('Modelo importado');render();return}
   else throw 0;save();toast(n+' experimento(s) importado(s)/mesclado(s)');render()}catch(err){toast('Arquivo não reconhecido')}};r.readAsText(f)}
@@ -413,7 +473,7 @@ function formExp(ex){const novo=!ex;ex=ex?clone(ex):expPadrao('',4,'ABCD');
   if(!g('#f-nome'))return toast('Informe o nome');const nt=Math.max(1,Math.min(60,parseInt(g('#f-nt'))||1)),nb=Math.max(1,Math.min(16,parseInt(g('#f-nb'))||1));
   Object.assign(ex,{nome:g('#f-nome'),safra:g('#f-safra'),local:g('#f-local'),nTrat:nt,blocos:LET.slice(0,nb).split(''),plantasHa:+g('#f-ha')||4762,ordem:g('#f-ord'),obs:g('#f-obs'),
    tratNomes:d.querySelector('#f-tn').value.split('\n').map(x=>x.trim()),u:Date.now()});
-  if(novo)S.experimentos.push(ex);else Object.assign(E(ex.id),ex);save();fechar();novo?go({n:'exp',ex:ex.id}):render()}}
+  if(novo)S.experimentos.push(ex);else Object.assign(E(ex.id),ex);save();agendarSync();fechar();novo?go({n:'exp',ex:ex.id}):render()}}
 
 function exp(){const ex=E(view.ex);if(!ex)return go({n:'home'});
  $('#app').innerHTML=top(ex.nome,[ex.safra&&'Safra '+ex.safra,ex.local].filter(Boolean).join(' · ')||`${ex.nTrat} trat. × ${ex.blocos.length} blocos`,true)+`<div class="wrap">
@@ -427,9 +487,9 @@ function exp(){const ex=E(view.ex);if(!ex)return go({n:'home'});
  document.querySelectorAll('[data-av]').forEach(c=>c.onclick=()=>go({n:'aval',ex:ex.id,av:c.dataset.av}));
  $('#nova').onclick=()=>novaAval(ex);$('#xl').onclick=()=>exportarXlsx(ex);
  $('#ed').onclick=async()=>{if(await locked())return;formExp(ex)};
- $('#dup').onclick=async()=>{if(await locked())return;const n=clone(ex);n.id=uid();n.nome=ex.nome+' (cópia)';n.avaliacoes=[];n.u=Date.now();S.experimentos.push(n);save();toast('Experimento duplicado sem as avaliações');go({n:'exp',ex:n.id})};
+ $('#dup').onclick=async()=>{if(await locked())return;const n=clone(ex);n.id=uid();n.nome=ex.nome+' (cópia)';n.avaliacoes=[];n.u=Date.now();S.experimentos.push(n);save();agendarSync();toast('Experimento duplicado sem as avaliações');go({n:'exp',ex:n.id})};
  $('#sh').onclick=()=>entregar(slug('experimento_'+ex.nome)+'.json',new TextEncoder().encode(JSON.stringify({tipo:'procafe-experimento',experimento:ex})),'application/json');
- $('#del').onclick=async()=>{if(await locked())return;const r=await escolha('Excluir experimento?','Todas as avaliações de <b>'+esc(ex.nome)+'</b> serão apagadas deste aparelho. Gere a planilha antes.',['Excluir definitivamente'],true);if(r===0){S.experimentos=S.experimentos.filter(x=>x!==ex);save();go({n:'home'})}}}
+ $('#del').onclick=async()=>{if(await locked())return;const r=await escolha('Excluir experimento?','Todas as avaliações de <b>'+esc(ex.nome)+'</b> serão apagadas deste aparelho. Gere a planilha antes.',['Excluir definitivamente'],true);if(r===0){S.del[ex.id]=Date.now();S.experimentos=S.experimentos.filter(x=>x!==ex);save();agendarSync();go({n:'home'})}}}
 
 function novaAval(ex){const d=modal(`<h3>Nova avaliação</h3><label>Modelo</label><select id="m">${S.modelos.map(m=>`<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</select>
  <label>Título (nome da aba na planilha)</label><input id="t"><div class="grid2"><div><label>Data</label><input id="d" type="date" value="${today()}"></div><div id="npw"><label>Plantas por parcela</label><input id="np" type="number" inputmode="numeric" min="1" max="100"></div></div>
@@ -439,8 +499,8 @@ function novaAval(ex){const d=modal(`<h3>Nova avaliação</h3><label>Modelo</lab
   d.querySelector('#mo').textContent=m.modo==='plantas'?`Por planta: ${m.vars.map(v=>v.nome).join(', ')}`:`Por parcela: ${m.vars.map(v=>v.nome).join(', ')}`};
  sel.onchange=upd;upd();d.querySelector('#c').onclick=fechar;
  d.querySelector('#o').onclick=()=>{const m=clone(S.modelos.find(x=>x.id===sel.value));if(m.modo==='plantas')m.nPlantas=Math.max(1,Math.min(100,parseInt(d.querySelector('#np').value)||m.nPlantas));
-  const av={id:uid(),modeloId:m.id,modelo:m,titulo:d.querySelector('#t').value.trim()||m.rotulo,data:d.querySelector('#d').value||today(),dados:{},concluida:false,ordemColeta:m.ordem,u:Date.now()};
-  ex.avaliacoes.push(av);save();fechar();go({n:'aval',ex:ex.id,av:av.id})}}
+  const av={id:uid(),mu:Date.now(),modeloId:m.id,modelo:m,titulo:d.querySelector('#t').value.trim()||m.rotulo,data:d.querySelector('#d').value||today(),dados:{},concluida:false,ordemColeta:m.ordem,u:Date.now()};
+  ex.avaliacoes.push(av);save();agendarSync();fechar();go({n:'aval',ex:ex.id,av:av.id})}}
 
 function aval(){const ex=E(view.ex),av=ex&&A(ex,view.av);if(!av)return go({n:'home'});const P=plots(ex),p=progresso(ex,av);
  const cols=ex.blocos.length;
@@ -460,13 +520,13 @@ function aval(){const ex=E(view.ex),av=ex&&A(ex,view.av);if(!av)return go({n:'ho
  $('#res').onclick=()=>go({n:'results',ex:ex.id,av:av.id});$('#xl').onclick=()=>exportarXlsx(ex,av);
  const f=$('#fin');if(f)f.onclick=async()=>{const falt=P.filter(x=>status(av,x.k)!=='done').length;
   const r=await escolha('Finalizar avaliação?',(falt?`<b>${falt} parcela(s)</b> ainda não foram concluídas. `:'')+'Depois de finalizada, os dados só podem ser alterados com a senha.',['Finalizar e gerar planilha do experimento','Só finalizar']);
-  if(r==null)return;av.concluida=true;av.u=Date.now();save();render();if(r===0)exportarXlsx(ex)};
- const re=$('#reab');if(re)re.onclick=async()=>{if(await locked())return;av.concluida=false;save();render()};
+  if(r==null)return;av.concluida=true;av.u=av.mu=Date.now();save();agendarSync();render();if(r===0)exportarXlsx(ex)};
+ const re=$('#reab');if(re)re.onclick=async()=>{if(await locked())return;av.concluida=false;av.mu=Date.now();save();agendarSync();render()};
  $('#cfg').onclick=async()=>{if(await locked())return;const d=modal(`<h3>Data e título</h3><label>Título</label><input id="t" value="${esc(av.titulo)}"><label>Data</label><input id="d" type="date" value="${esc(av.data)}">
   <label>Ordem de coleta na parcela</label><select id="o2"><option value="planta">Planta por planta (todas as variáveis de cada planta)</option><option value="variavel"${av.ordemColeta==='variavel'?' selected':''}>Variável por variável</option></select>
   <div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Salvar</button></div>`);
-  d.querySelector('#c').onclick=fechar;d.querySelector('#o').onclick=()=>{av.titulo=d.querySelector('#t').value.trim()||av.titulo;av.data=d.querySelector('#d').value||av.data;av.ordemColeta=d.querySelector('#o2').value;save();fechar();render()}};
- $('#del').onclick=async()=>{if(await locked())return;const r=await escolha('Excluir avaliação?','Os dados de <b>'+esc(av.titulo)+'</b> serão apagados.',['Excluir'],true);if(r===0){ex.avaliacoes=ex.avaliacoes.filter(a=>a!==av);save();go({n:'exp',ex:ex.id})}}}
+  d.querySelector('#c').onclick=fechar;d.querySelector('#o').onclick=()=>{av.titulo=d.querySelector('#t').value.trim()||av.titulo;av.data=d.querySelector('#d').value||av.data;av.ordemColeta=d.querySelector('#o2').value;av.mu=Date.now();save();agendarSync();fechar();render()}};
+ $('#del').onclick=async()=>{if(await locked())return;const r=await escolha('Excluir avaliação?','Os dados de <b>'+esc(av.titulo)+'</b> serão apagados.',['Excluir'],true);if(r===0){S.del[av.id]=Date.now();ex.avaliacoes=ex.avaliacoes.filter(a=>a!==av);save();agendarSync();go({n:'exp',ex:ex.id})}}}
 
 /* ---------- coleta ---------- */
 let buf='',kb=false,idx=0,lastKey=null;
@@ -500,7 +560,7 @@ function entry(){const ex=E(view.ex),av=ex&&A(ex,view.av);if(!av)return go({n:'h
  $('#pp').onclick=()=>mv(P[(pi-1+P.length)%P.length].k);$('#pn').onclick=()=>mv(P[(pi+1)%P.length].k);
  const cel=document.querySelector('.tb td.cur');if(cel)cel.scrollIntoView({block:'center'});
  document.querySelectorAll('td[data-v]').forEach(td=>td.onclick=()=>{const p=td.dataset.p==null?null:+td.dataset.p;const i=S1.findIndex(x=>x.v===td.dataset.v&&x.p===p);if(i>=0){idx=i;buf='';render()}});
- const avancar=()=>{idx++;buf='';if(idx>=S1.length){const p2=av.dados[pk]||(av.dados[pk]={v:{},done:false,u:Date.now()});p2.done=true;p2.u=Date.now();vib();vib()}save();render()};
+ const avancar=()=>{idx++;buf='';if(idx>=S1.length){const p2=av.dados[pk]||(av.dados[pk]={v:{},done:false,u:Date.now()});p2.done=true;p2.u=Date.now();vib();vib();agendarSync()}save();render()};
  const gravar=val=>{setV(av,pk,c,val);vib();avancar()};
  if(fim){const nx=$('#prox');if(nx)nx.onclick=()=>{const n=P.slice(pi+1).concat(P.slice(0,pi)).find(p=>status(av,p.k)!=='done');mv((n||P[(pi+1)%P.length]).k)};
   const td=$('#tudo');if(td)td.onclick=()=>{lastKey=null;go({n:'aval',ex:ex.id,av:av.id});setTimeout(()=>$('#fin')&&$('#fin').click(),50)};
@@ -575,7 +635,7 @@ function formModelo(orig){const m=orig?clone(orig):{id:uid(),nome:'',rotulo:'',m
   fm.querySelector('#av').onclick=()=>{m.vars.push(V('X'+(m.vars.length+1),'Nova variável'));draw()};
   fm.querySelector('#ac').onclick=()=>{m.calc.push({code:'C'+(m.calc.length+1),nome:'Novo cálculo',expr:'',est:true});draw()};
   fm.querySelector('#c').onclick=fechar;
-  const dm=fm.querySelector('#dm');if(dm)dm.onclick=async()=>{const r=await escolha('Excluir modelo?','Avaliações já criadas não são afetadas.',['Excluir'],true);if(r===0){S.modelos=S.modelos.filter(x=>x.id!==m.id);save();fechar();render()}};
+  const dm=fm.querySelector('#dm');if(dm)dm.onclick=async()=>{const r=await escolha('Excluir modelo?','Avaliações já criadas não são afetadas.',['Excluir'],true);if(r===0){S.del[m.id]=Date.now();S.modelos=S.modelos.filter(x=>x.id!==m.id);save();agendarSync();fechar();render()}};
   const xm=fm.querySelector('#xm');if(xm)xm.onclick=()=>entregar(slug('modelo_'+m.nome)+'.json',new TextEncoder().encode(JSON.stringify({tipo:'procafe-modelo',modelo:m})),'application/json');
   fm.querySelector('#o').onclick=()=>{document.activeElement&&document.activeElement.blur();
    if(!m.nome.trim())return toast('Informe o nome do modelo');if(!m.vars.length)return toast('Inclua ao menos uma variável');
@@ -583,10 +643,10 @@ function formModelo(orig){const m=orig?clone(orig):{id:uid(),nome:'',rotulo:'',m
    if(new Set(codes).size!==codes.length)return toast('Há códigos repetidos');if(codes.some(c=>FN[c]||c==='PLHA'))return toast('Código reservado');
    for(let i=0;i<m.calc.length;i++){const er=checkExpr(m.calc[i].expr,codes.slice(0,m.vars.length+i));if(er)return toast(m.calc[i].code+': '+er)}
    if(m.vars.some(v=>v.max<v.min))return toast('Máximo menor que mínimo');m.rotulo=m.rotulo||m.nome;
-   if(orig)Object.assign(orig,m);else S.modelos.push(m);save();fechar();render();toast('Modelo salvo')}};
+   m.u=Date.now();if(orig)Object.assign(orig,m);else S.modelos.push(m);save();agendarSync();fechar();render();toast('Modelo salvo')}};
  setTimeout(draw)}
 
-render();
+render();lerHashEquipe();agendarSync(800);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 window.__PROCAFE__={montarXlsx,plotRes,evalExpr,exprXL,get S(){return S}};
 }
