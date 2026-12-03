@@ -1,6 +1,6 @@
 // Ao publicar uma nova versão do index.html, aumente o número abaixo.
-const C='procafe-campo-v4';
-const F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const C='procafe-campo-v5';
+const F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>fetch(new Request(u,{cache:'reload'})).then(r=>{if(r.ok)return c.put(u,r)}).catch(()=>{})))));
  self.skipWaiting()});
