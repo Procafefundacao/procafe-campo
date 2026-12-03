@@ -418,7 +418,7 @@ function home(){const L=S.experimentos;
  <div class="grid2" style="margin-top:8px">${S.sync.url?'<button class="pri" id="sy">Sincronizar agora</button>':''}<button id="cfgs">${S.sync.url?'Configurar':'Ligar sincronização'}</button></div></div>
  <button class="pri" id="inst" style="width:100%;margin-top:8px">Instalar no celular / compartilhar com a equipe</button>
  <button class="ghost" id="cfg" style="width:100%;margin-top:8px">Alterar senha</button>
- <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.</p>
+ <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 4</b> · 03/12/2026</p>
  <input type="file" id="fimp" accept=".json,application/json" hidden></div>`;
  bindTop();document.querySelectorAll('[data-ex]').forEach(c=>c.onclick=()=>go({n:'exp',ex:c.dataset.ex}));
  $('#novo').onclick=async()=>{if(await locked())return;formExp(null)};
@@ -647,7 +647,7 @@ function formModelo(orig){const m=orig?clone(orig):{id:uid(),nome:'',rotulo:'',m
  setTimeout(draw)}
 
 render();lerHashEquipe();agendarSync(800);
-if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}
 window.__PROCAFE__={montarXlsx,plotRes,evalExpr,exprXL,get S(){return S}};
 }
 </script>
