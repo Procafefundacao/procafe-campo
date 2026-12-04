@@ -18,9 +18,9 @@
    PICTURE: o croqui trat×bloco e o teclado de toque rápido
    COLOUR and TYPE: verde-folha profundo, branco, vermelho cereja como destaque; fonte do sistema
    LAYOUT: coluna única, ações grandes, teclado fixo na base */
-:root{--bg:#f4f7f4;--card:#fff;--ink:#10231a;--mute:#5b6e62;--g2:#2e7d4f;--gl:#e3f1e7;--line:#d5e2d9;--redl:#fde7e7;--amb:#fff3d6;--g:#14432a;--red:#c62828;--ambk:#b26a00}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1a12;--card:#13261a;--ink:#e8f1ea;--mute:#9db3a5;--g2:#5fbf86;--gl:#1c3a27;--line:#28432f;--redl:#3a1717;--amb:#3a2f12}}
-:root[data-theme=dark]{--bg:#0c1a12;--card:#13261a;--ink:#e8f1ea;--mute:#9db3a5;--g2:#5fbf86;--gl:#1c3a27;--line:#28432f;--redl:#3a1717;--amb:#3a2f12}
+:root{--bg:#f4f7f4;--card:#fff;--ink:#10231a;--mute:#5b6e62;--g2:#2e7d4f;--gl:#e3f1e7;--line:#d5e2d9;--redl:#fde7e7;--amb:#fff3d6;--lime:#e9f5c4;--g:#14432a;--red:#c62828;--ambk:#b26a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1a12;--card:#13261a;--ink:#e8f1ea;--mute:#9db3a5;--g2:#5fbf86;--gl:#1c3a27;--line:#28432f;--redl:#3a1717;--amb:#3a2f12;--lime:#2c3a12}}
+:root[data-theme=dark]{--bg:#0c1a12;--card:#13261a;--ink:#e8f1ea;--mute:#9db3a5;--g2:#5fbf86;--gl:#1c3a27;--line:#28432f;--redl:#3a1717;--amb:#3a2f12;--lime:#2c3a12}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;overflow-x:clip}
@@ -94,6 +94,14 @@ table{border-collapse:collapse;width:100%}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
 svg.i{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.nogap .top>*+*{margin-left:10px}html.nogap .row>*{margin:4px}html.nogap .pad .q>*+*{margin-left:8px}html.nogap .lockline>*+*{margin-left:8px}html.nogap .chk>*+*{margin-left:8px}html.nogap .chips>*+*{margin-left:6px}html.nogap .list .it>*+*{margin-left:10px}
+.fz-top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;margin-bottom:8px}
+.fz-t{background:#f2c94c;color:#3a2a00;border-radius:10px;padding:8px 12px;font-weight:800;text-align:center;min-width:120px}.fz-t b,.fz-t span{display:block}
+.fz dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin:0;flex:1;min-width:200px}.fz dt{font-size:12px;color:var(--mute);text-transform:none}.fz dd{margin:0;font-weight:600;font-size:14px}
+.fl{display:grid;grid-template-columns:96px 120px minmax(0,1fr);gap:8px;padding:10px 8px;border-top:1px solid var(--line);cursor:pointer;font-size:14px;align-items:start;border-radius:6px}
+.fl.av{background:var(--lime)}.fl.fin .fl-e{color:var(--g2)}.fl-p{font-weight:700}.fl-c b{display:block}.fl-c span{display:block}.fl-c small{display:block;color:var(--mute);margin-top:2px}
+.fl .tag{margin-top:4px}.fz-cab{cursor:default;font-size:12px;color:var(--mute);font-weight:700;border-top:0;padding-bottom:4px}.mut{color:var(--mute)}
+.tag.late{background:var(--redl);color:var(--red)}
+@media(max-width:560px){.fl{grid-template-columns:92px minmax(0,1fr)}.fl-c{grid-column:1/-1}.fz-cab{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -591,6 +599,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     return { sh, res };
   }, montarXlsx2 = function(ex, soAv) {
     const used = /* @__PURE__ */ new Set(), sheets = [], ords = ordinais2(ex), lista = soAv ? [soAv] : ex.avaliacoes;
+    if (!soAv && ex.ficha && linhasOrd2(ex).length) sheets.push(sheetFicha2(ex, sheetName2("Ficha azul", used)));
     const est = new Sh(""), cols = [];
     const resAll = {};
     for (const av of lista) {
@@ -684,9 +693,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const lk = d.querySelector("#lk");
     if (lk) lk.onclick = async () => {
       const link = location.href.split("#")[0] + "#equipe=" + encodeURIComponent(btoa(JSON.stringify({ u: S.sync.url, k: S.sync.chave })));
-      const txt = "Configuração do app Procafé Campo. Abra este link no celular (no mesmo navegador onde o app está instalado): " + link;
+      const txt2 = "Configuração do app Procafé Campo. Abra este link no celular (no mesmo navegador onde o app está instalado): " + link;
       try {
-        if (navigator.share) await navigator.share({ title: "Configuração Procafé Campo", text: txt });
+        if (navigator.share) await navigator.share({ title: "Configuração Procafé Campo", text: txt2 });
         else {
           await navigator.clipboard.writeText(link);
           toast2("Link copiado");
@@ -694,6 +703,830 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       } catch (e) {
       }
     };
+  }, hbuild2 = function(lens, n) {
+    const count = new Uint16Array(16), offs = new Uint16Array(16), sym = new Uint16Array(n);
+    for (let i = 0; i < n; i++) count[lens[i]]++;
+    count[0] = 0;
+    for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + count[i - 1];
+    for (let i = 0; i < n; i++) if (lens[i]) sym[offs[lens[i]]++] = i;
+    return { count, sym };
+  }, inflateRaw2 = function(src, size) {
+    let pos = 0, bb = 0, bc = 0, out = new Uint8Array(size || src.length * 5 + 1024), op = 0;
+    const grow = (n) => {
+      if (op + n > out.length) {
+        let L = out.length * 2;
+        while (op + n > L) L *= 2;
+        const o = new Uint8Array(L);
+        o.set(out);
+        out = o;
+      }
+    };
+    const bits = (n) => {
+      let v = 0;
+      for (let i = 0; i < n; i++) {
+        if (!bc) {
+          if (pos >= src.length) throw new Error("arquivo incompleto");
+          bb = src[pos++];
+          bc = 8;
+        }
+        v |= (bb & 1) << i;
+        bb >>= 1;
+        bc--;
+      }
+      return v;
+    };
+    const dec = (h) => {
+      let code = 0, first = 0, index = 0;
+      for (let len = 1; len < 16; len++) {
+        code |= bits(1);
+        const c = h.count[len];
+        if (code - c < first) return h.sym[index + (code - first)];
+        index += c;
+        first += c;
+        first <<= 1;
+        code <<= 1;
+      }
+      throw new Error("dados corrompidos");
+    };
+    let last;
+    do {
+      last = bits(1);
+      const type = bits(2);
+      if (type === 0) {
+        bc = 0;
+        const len = src[pos] | src[pos + 1] << 8;
+        pos += 4;
+        grow(len);
+        out.set(src.subarray(pos, pos + len), op);
+        op += len;
+        pos += len;
+        continue;
+      }
+      let lit, dist;
+      if (type === 1) {
+        if (!HFIX) {
+          const l = new Uint8Array(288);
+          l.fill(8, 0, 144);
+          l.fill(9, 144, 256);
+          l.fill(7, 256, 280);
+          l.fill(8, 280, 288);
+          HFIX = [hbuild2(l, 288), hbuild2(new Uint8Array(30).fill(5), 30)];
+        }
+        lit = HFIX[0];
+        dist = HFIX[1];
+      } else if (type === 2) {
+        const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, O = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15], cl = new Uint8Array(19);
+        for (let i2 = 0; i2 < nc; i2++) cl[O[i2]] = bits(3);
+        const ch = hbuild2(cl, 19), L = new Uint8Array(nl + nd);
+        let i = 0;
+        while (i < nl + nd) {
+          const s = dec(ch);
+          if (s < 16) L[i++] = s;
+          else {
+            let r, v = 0;
+            if (s === 16) {
+              v = L[i - 1];
+              r = 3 + bits(2);
+            } else if (s === 17) r = 3 + bits(3);
+            else r = 11 + bits(7);
+            while (r--) L[i++] = v;
+          }
+        }
+        lit = hbuild2(L.subarray(0, nl), nl);
+        dist = hbuild2(L.subarray(nl), nd);
+      } else throw new Error("bloco inválido");
+      for (; ; ) {
+        let s = dec(lit);
+        if (s < 256) {
+          grow(1);
+          out[op++] = s;
+        } else if (s === 256) break;
+        else {
+          s -= 257;
+          const len = ILB[s] + bits(ILX[s]), ds = dec(dist), d = IDB[ds] + bits(IDX[ds]);
+          grow(len);
+          for (let k = 0; k < len; k++) {
+            out[op] = out[op - d];
+            op++;
+          }
+        }
+      }
+    } while (!last);
+    return out.subarray(0, op);
+  }, unzip2 = function(buf2) {
+    const b = new Uint8Array(buf2), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let e = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 101010256) {
+      e = i;
+      break;
+    }
+    if (e < 0) throw new Error("o arquivo não é uma planilha .xlsx");
+    const n = dv.getUint16(e + 10, true);
+    let p = dv.getUint32(e + 16, true);
+    const files = {}, td = new TextDecoder();
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 33639248) break;
+      const meth = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), us = dv.getUint32(p + 24, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = td.decode(b.subarray(p + 46, p + 46 + nl)), ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = b.subarray(ds, ds + cs);
+      files[name] = { get: () => meth === 0 ? raw : meth === 8 ? inflateRaw2(raw, us) : null };
+      p += 46 + nl + xl + cl;
+    }
+    return files;
+  }, lerXlsx2 = function(buf2) {
+    const f = unzip2(buf2), td = new TextDecoder(), dp = new DOMParser();
+    const xml = (n) => {
+      const k = Object.keys(f).find((x) => x.toLowerCase() === n.toLowerCase());
+      if (!k) return null;
+      const d = f[k].get();
+      return d ? dp.parseFromString(td.decode(d), "application/xml") : null;
+    };
+    const tags = (el, t) => Array.prototype.slice.call(el.getElementsByTagNameNS("*", t));
+    const wb = xml("xl/workbook.xml");
+    if (!wb) throw new Error("planilha inválida");
+    const rels = {}, rd = xml("xl/_rels/workbook.xml.rels");
+    if (rd) tags(rd, "Relationship").forEach((r) => rels[r.getAttribute("Id")] = r.getAttribute("Target"));
+    const ss = [], sd = xml("xl/sharedStrings.xml");
+    if (sd) tags(sd, "si").forEach((si) => ss.push(tags(si, "t").map((t) => t.textContent).join("")));
+    const out = [];
+    tags(wb, "sheet").forEach((sh) => {
+      const rid = sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id");
+      let t = rels[rid];
+      if (!t) return;
+      t = t.replace(/^\//, "");
+      if (!/^xl\//i.test(t)) t = "xl/" + t;
+      const d = xml(t);
+      if (!d) return;
+      const cells = {};
+      let maxR = 0, maxC = 0;
+      tags(d, "c").forEach((c) => {
+        const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute("r") || "");
+        if (!m) return;
+        let cc = 0;
+        for (const ch of m[1]) cc = cc * 26 + ch.charCodeAt(0) - 64;
+        cc--;
+        const rr = +m[2] - 1;
+        const ty = c.getAttribute("t"), vEl = tags(c, "v")[0], fEl = tags(c, "f")[0];
+        let v = null;
+        if (ty === "s") v = vEl ? ss[+vEl.textContent] : null;
+        else if (ty === "inlineStr") v = tags(c, "t").map((x) => x.textContent).join("");
+        else if (ty === "str" || ty === "e") v = vEl ? vEl.textContent : null;
+        else if (ty === "b") v = vEl ? vEl.textContent === "1" : null;
+        else if (vEl && vEl.textContent !== "") v = +vEl.textContent;
+        if (v == null && !fEl) return;
+        cells[rr + "," + cc] = { v, f: fEl ? fEl.textContent || "compartilhada" : null };
+        if (rr > maxR) maxR = rr;
+        if (cc > maxC) maxC = cc;
+      });
+      out.push({ nome: sh.getAttribute("name") || "", cells, maxR, maxC, get: (r, c) => {
+        const x = cells[r + "," + c];
+        return x ? x.v : null;
+      }, cel: (r, c) => cells[r + "," + c] || null });
+    });
+    return out;
+  }, dataSerial2 = function(v) {
+    if (typeof v === "number" && v > 2e4 && v < 8e4) {
+      const d = new Date(Math.round((v - 25569) * 864e5));
+      return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + d.getUTCFullYear();
+    }
+    return txt(v);
+  }, chaveParcela2 = function(v) {
+    const m = /^\s*(\d+)\s*([A-Za-z])\s*$/.exec(txt(v));
+    return m ? { t: +m[1], b: m[2].toUpperCase() } : null;
+  }, detectarFicha2 = function(sh) {
+    let r0 = -1, cP = -1;
+    for (let r = 0; r <= Math.min(sh.maxR, 40) && r0 < 0; r++) for (let c = 0; c <= sh.maxC; c++) if (norm(sh.get(r, c)) === "PROGRAMADO") {
+      r0 = r;
+      cP = c;
+      break;
+    }
+    if (r0 < 0) return null;
+    const acha = (re) => {
+      for (const r of [r0, r0 - 1, r0 - 2, r0 + 1]) if (r >= 0) {
+        for (let c = 0; c <= sh.maxC; c++) if (re.test(norm(sh.get(r, c)))) return c;
+      }
+      return -1;
+    };
+    const cE = acha(/^EXECUTADO/), cT = acha(/^TIPO$/), cC = acha(/^(PRODUTO|CRONOGRAMA)/), cO = acha(/^OBS/), cR = acha(/^RESPONS/);
+    if (cT < 0) return null;
+    const lab = (re) => {
+      for (let r = Math.max(0, r0 - 6); r < r0; r++) for (let c = 0; c <= sh.maxC; c++) if (re.test(norm(sh.get(r, c)))) return { r, c };
+      return null;
+    };
+    const abaixo = (re) => {
+      const p = lab(re);
+      if (!p) return "";
+      for (let r = p.r + 1; r < r0; r++) {
+        const v = txt(sh.get(r, p.c));
+        if (v) return v;
+      }
+      return "";
+    };
+    const pe = lab(/^ESPACAMENTO/);
+    let e1 = "", e2 = "";
+    if (pe) {
+      e1 = txt(sh.get(pe.r + 1, pe.c));
+      e2 = txt(sh.get(pe.r + 1, pe.c + 1));
+    }
+    const tit = [];
+    for (let r = Math.max(0, r0 - 6); r < r0; r++) {
+      const v = txt(sh.get(r, cP));
+      if (v) tit.push(v);
+    }
+    const linhas = [];
+    let vazio = 0;
+    for (let r = r0 + 1; r <= sh.maxR && vazio < 3; r++) {
+      const g = (c) => c < 0 ? "" : c === cP || c === cE ? dataSerial2(sh.get(r, c)) : txt(sh.get(r, c));
+      const l = { prog: g(cP), exec: g(cE), tipo: g(cT), crono: g(cC), obs: g(cO), resp: g(cR) };
+      if (!l.prog && !l.tipo && !l.crono) {
+        vazio++;
+        continue;
+      }
+      vazio = 0;
+      linhas.push(l);
+    }
+    return { t1: tit[0] || "", t2: tit[1] || "", variedade: abaixo(/^VARIEDADE/), espac1: e1, espac2: e2, plha: abaixo(/^PL ?\/ ?HA/), local: abaixo(/^LOCAL/), linhas };
+  }, estrutura2 = function(sh, hr) {
+    const tr = /* @__PURE__ */ new Set(), bl = /* @__PURE__ */ new Set();
+    let curT = null;
+    for (let r = hr + 1; r <= sh.maxR; r++) {
+      const a = sh.get(r, 0), b = txt(sh.get(r, 1)).toUpperCase(), k = chaveParcela2(a);
+      if (k) {
+        tr.add(k.t);
+        bl.add(k.b);
+        continue;
+      }
+      if (typeof a === "number" || /^\d+$/.test(txt(a))) curT = +a;
+      if (curT != null && /^[A-P]$/.test(b)) {
+        tr.add(curT);
+        bl.add(b);
+      }
+    }
+    return { nTrat: tr.size ? Math.max.apply(null, Array.from(tr)) : 0, blocos: Array.from(bl).sort() };
+  }, codigoDe2 = function(l) {
+    let c = norm(l).replace(/[^A-Z0-9 ]/g, " ").trim().split(" ").filter(Boolean).map((w) => w.slice(0, 3)).join("").slice(0, 8);
+    if (!/^[A-Z]/.test(c)) c = "V" + c;
+    return c || "VAR";
+  }, varDeRotulo2 = function(l) {
+    const t = norm(l);
+    if (/N.? ?(DE )?NOS\b/.test(t) || t === "NOS") return V("NNOS", "Nº de nós", { max: 15 });
+    if (/^CM$|COMPRIMENTO/.test(t)) return V("CM", "Comprimento (cm)", { max: 30 });
+    if (/ENFOLHAMENTO/.test(t)) return V("NFOL", "Enfolhamento (nº folhas)", { max: 30, est: false });
+    if (/VIGOR/.test(t)) return V("VIG", "Vigor (1 a 10)", { min: 1, max: 10 });
+    if (/NOTA/.test(t)) return V("NOTA", "Nota (1 a 10)", { min: 1, max: 10 });
+    if (/FERRUGEM/.test(t)) return V("FERR", "Ferrugem", { agg: "soma", vazioZero: true, max: 10 });
+    if (/CERCOSPORA/.test(t)) return V("CERC", "Cercospora", { agg: "soma", vazioZero: true, max: 10 });
+    if (/PHOMA/.test(t)) return V("PHOMA", "Phoma", { agg: "soma", vazioZero: true, max: 10 });
+    if (/VIVA/.test(t)) return V("VIVA", "Nº folhas minadas vivas", { agg: "soma", vazioZero: true, max: 10 });
+    if (/MINADA/.test(t)) return V("NFM", "Nº folhas minadas", { agg: "soma", vazioZero: true, max: 10 });
+    if (/LAGARTA/.test(t)) return V("NL", "Nº de lagartas", { agg: "soma", vazioZero: true, max: 10 });
+    if (/MARCADA/.test(t)) return V("PLM", "Planta marcada (nº)", { entrada: "teclado", max: 999, agg: "nenhum", est: false });
+    if (/ALT/.test(t)) return V("AP", "Altura da planta (cm)", { entrada: "teclado", max: 250 });
+    if (/RAMO|GALHO/.test(t)) return V("PR", "Pares de ramos", { max: 40 });
+    if (/COPA/.test(t)) return V("COP", "Diâmetro de copa (cm)", { entrada: "teclado", max: 250 });
+    if (/CAULE/.test(t)) return V("DCAL", "Diâmetro de caule (mm)", { tipo: "dec", entrada: "teclado", max: 80 });
+    return V(codigoDe2(l), l.trim(), { entrada: "teclado", max: 999 });
+  }, codigoColuna2 = function(n) {
+    const t = norm(n);
+    if (/SC ?\/ ?HA/.test(t)) return ["PROD", true];
+    if (/LT ?\/ ?SC/.test(t)) return ["LTSC", false];
+    if (/PENEIRA/.test(t) && /%/.test(t)) return ["PEN", true];
+    if (/RENDIMENTO/.test(t) && /%/.test(t)) return ["REND", true];
+    if (/LITROS/.test(t)) return ["LIT"];
+    if (/LT ?\/ ?COLETA/.test(t)) return ["LTC"];
+    if (/COCO/.test(t)) return ["COCO"];
+    if (/BENEFICIADO/.test(t)) return ["BENEF"];
+    if (/PENEIRA|\b16\b/.test(t)) return ["P16"];
+    if (/TOTAL DE FRUTOS/.test(t)) return ["TOT"];
+    if (/LARVA.*MORT/.test(t)) return ["LM"];
+    if (/LARVA.*VIV/.test(t)) return ["LV"];
+    if (/ADULTO.*VIV/.test(t)) return ["AV"];
+    if (/ADULTO.*MORT/.test(t)) return ["AM"];
+    if (/PORCENTAGEM|^%$/.test(t) && /BROC/.test(t)) return ["PB", true];
+    if (/FRUTOS BROCADOS$/.test(t)) return ["BROC"];
+    return [codigoDe2(n)];
+  }, rotuloDaAba2 = function(nome) {
+    let r = txt(nome).replace(/^\s*\d+\s*[ªºo°]?\s*/i, "").replace(/^avalia[cç][aã]o\s*(de\s*)?/i, "").trim();
+    return r;
+  }, unicoCodigo2 = function(code, usados) {
+    let c = code, i = 2;
+    while (usados.includes(c)) c = code + i++;
+    usados.push(c);
+    return c;
+  }, detectarAval2 = function(sh) {
+    if (/ESTAT|MEDIA|SIMPLIF|RESUMO|FICHA/.test(norm(sh.nome))) return null;
+    let hr = -1;
+    for (let r = 0; r <= Math.min(12, sh.maxR); r++) if (/^(TRAT|PARCELA)/.test(norm(sh.get(r, 0)))) {
+      hr = r;
+      break;
+    }
+    if (hr < 0) return null;
+    const head = (c) => txt(sh.get(hr, c)), est = estrutura2(sh, hr);
+    if (!est.nTrat) return null;
+    const temBloco = /^BLOCO/.test(norm(head(1))), nn = norm(sh.nome + " " + txt(sh.get(0, 0)) + " " + txt(sh.get(1, 0)));
+    let rot = rotuloDaAba2(sh.nome);
+    const base = { aba: txt(sh.nome), nTrat: est.nTrat, blocos: est.blocos, plha: null };
+    if (/CLOROFILA/.test(nn)) return Object.assign(base, { modeloId: "m-clo" });
+    const pc = [];
+    let k = 1;
+    for (let c = 1; c <= sh.maxC; c++) {
+      const v = sh.get(hr, c);
+      if (v != null && txt(v) !== "" && +v === k) {
+        pc.push(c);
+        k++;
+      } else if (pc.length && txt(v) !== "") break;
+    }
+    if (pc.length >= 2) {
+      const NP = pc.length, lc = temBloco ? 2 : 1, cont = {}, maxPl = {}, ordem = [];
+      for (let r = hr + 1; r <= sh.maxR; r++) {
+        const l = txt(sh.get(r, lc));
+        if (!l || /^M[EÉ]DIA/i.test(l) || /^TRAT/i.test(l)) continue;
+        if (!(l in cont)) {
+          cont[l] = 0;
+          ordem.push(l);
+        }
+        cont[l]++;
+        pc.forEach((c, i) => {
+          const v = sh.get(r, c);
+          if (v != null && txt(v) !== "") maxPl[l] = Math.max(maxPl[l] || 0, i + 1);
+        });
+      }
+      const mx = Math.max.apply(null, ordem.map((l) => cont[l]).concat([1])), usados2 = [];
+      const vars2 = ordem.filter((l) => cont[l] >= Math.max(2, mx / 2)).map((l) => {
+        const v = varDeRotulo2(l);
+        v.code = unicoCodigo2(v.code, usados2);
+        if (!v.vazioZero && maxPl[l] && maxPl[l] < NP && maxPl[l] <= NP / 2) v.plantas = maxPl[l];
+        return v;
+      });
+      if (!vars2.length) return null;
+      const calc2 = [];
+      if (usados2.includes("NNOS") && usados2.includes("NFOL")) calc2.push({ code: "ENF", nome: "ENF % (100 − folhas/(nós×2)×100)", expr: "100-(NFOL/(NNOS*2)*100)", est: true });
+      if (!rot) rot = usados2.includes("FERR") ? "doenças" : usados2.includes("NFM") ? "bicho-mineiro" : usados2.includes("AP") ? "crescimento" : "avaliação";
+      const lim2 = vars2.filter((v) => v.plantas).map((v) => v.plantas);
+      return Object.assign(base, { spec: { nome: rot.charAt(0).toUpperCase() + rot.slice(1) + " (" + vars2.map((v) => v.nome.replace(/ \(.*\)$/, "")).join(", ") + ")" + (lim2.length ? " – " + lim2[0] + " plantas" : ""), rotulo: rot, modo: "plantas", nPlantas: NP, vars: vars2, calc: calc2 } });
+    }
+    const kc = temBloco ? 2 : 1;
+    let dr = hr + 1;
+    while (dr <= sh.maxR && !(chaveParcela2(sh.get(dr, 0)) || /^\d+$/.test(txt(sh.get(dr, 0))))) dr++;
+    if (dr > sh.maxR) return null;
+    const sub = dr > hr + 1 ? hr + 1 : -1;
+    let topo = "", gap = 0;
+    const cols = [];
+    for (let c = kc; c <= sh.maxC; c++) {
+      const h1 = txt(sh.get(hr, c)), h2 = sub >= 0 ? txt(sh.get(sub, c)) : "", cel = sh.cel(dr, c);
+      if (h1) topo = h1;
+      if (/^(MEDIA|TRAT)/.test(norm(h1))) break;
+      if (!h1 && !h2 && !cel) {
+        if (++gap >= 3) break;
+        continue;
+      }
+      gap = 0;
+      let cv = cel;
+      if (!cv) {
+        for (let r = dr + 1; r <= Math.min(sh.maxR, dr + 40) && !cv; r++) cv = sh.cel(r, c);
+        if (cv && cv.f) cv = { v: null, f: null };
+      }
+      if (!cv && !h1 && !h2) continue;
+      let nome = [h1 || topo, h2].filter(Boolean).join(" – ") || col(c);
+      if (/^%$/.test(h2 || h1) && cols.length) nome = cols[cols.length - 1].nome.replace(/ \(%\)$/, "") + " (%)";
+      cols.push({ c, nome, f: cel && cel.f && cel.f !== "compartilhada" ? cel.f : null, v: cv ? cv.v : null });
+    }
+    const usados = [], refs = {}, vars = [], calc = [];
+    let plha = null;
+    for (const x of cols) {
+      const cd = codigoColuna2(x.nome);
+      if (!x.f) {
+        const v = V(unicoCodigo2(cd[0], usados), x.nome, { tipo: typeof x.v === "number" && x.v % 1 !== 0 ? "dec" : "int", entrada: "teclado", min: 0, max: 1e4, est: false });
+        if (v.code === "LTC") v.padrao = 4;
+        vars.push(v);
+        refs[col(x.c)] = v.code;
+        continue;
+      }
+      let ok = true;
+      let ex = x.f.replace(/^=/, "").toUpperCase().replace(/\$?([A-Z]{1,3})\$?(\d+)/g, (m, cl, rw) => {
+        if (+rw !== dr + 1 || !refs[cl]) {
+          ok = false;
+          return m;
+        }
+        return refs[cl];
+      }).replace(/AVERAGE\(/g, "MEDIA(").replace(/SUM\(/g, "SOMA(");
+      const kn = ex.match(/\b(4\d{3}|[5-9]\d{3})\b/);
+      if (kn) {
+        plha = +kn[1];
+        ex = ex.replace(kn[1], "PLHA");
+      }
+      if (!ok || /[^A-Z0-9_+\-*/().,\s]/.test(ex)) continue;
+      let c0 = cd[0];
+      if (cd.length === 1 && /\*\s*100|100\s*\*/.test(ex)) {
+        const m = /[A-Z_][A-Z0-9_]*/.exec(ex);
+        if (m) c0 = ("P" + m[0]).slice(0, 8);
+      }
+      const code = unicoCodigo2(c0, usados);
+      if (checkExpr2(ex, usados.filter((u) => u !== code))) {
+        usados.pop();
+        continue;
+      }
+      calc.push({ code, nome: x.nome, expr: ex, est: cd[1] !== false });
+      refs[col(x.c)] = code;
+      if (code === "PROD") break;
+    }
+    if (!vars.length) return null;
+    base.plha = plha;
+    if (!rot) rot = usados.includes("PB") || usados.includes("BROC") ? "broca" : usados.includes("LIT") ? "Produtividade" : "avaliação";
+    return Object.assign(base, { spec: { nome: rot.charAt(0).toUpperCase() + rot.slice(1) + " (por parcela)", rotulo: rot, modo: "parcela", nPlantas: 0, vars, calc, unica: usados.includes("LIT") } });
+  }, assinatura2 = function(m) {
+    return m.modo + "|" + m.vars.map((v) => v.code + (v.plantas ? ":" + v.plantas : "")).join(",");
+  }, modeloPara2 = function(det, novos) {
+    if (det.modeloId) return { m: S.modelos.find((x) => x.id === det.modeloId) || null, novo: false };
+    const s = assinatura2(det.spec), m = S.modelos.concat(novos).find((x) => assinatura2(x) === s);
+    if (m) return { m, novo: false };
+    const n = Object.assign({ id: uid(), ordem: "planta", unica: false, obs: "", u: Date.now() }, clone(det.spec));
+    novos.push(n);
+    return { m: n, novo: true };
+  }, escolherArquivos2 = function(accept, multi) {
+    return new Promise((res) => {
+      const i = document.createElement("input");
+      i.type = "file";
+      i.accept = accept;
+      i.multiple = !!multi;
+      i.style.display = "none";
+      document.body.appendChild(i);
+      i.onchange = () => {
+        const f = Array.prototype.slice.call(i.files || []);
+        i.parentNode.removeChild(i);
+        res(f);
+      };
+      i.click();
+    });
+  }, nomeDoArquivo2 = function(n) {
+    return txt(n).replace(/\.xlsx$/i, "").replace(/[_-]?\d{2}[-_/]\d{2}$/, "").replace(/_/g, " ").trim();
+  }, fichaDe2 = function(fz) {
+    let o = 0;
+    return {
+      t1: fz.t1,
+      t2: fz.t2,
+      variedade: fz.variedade,
+      espac1: fz.espac1,
+      espac2: fz.espac2,
+      plha: fz.plha,
+      local: fz.local,
+      hu: Date.now(),
+      linhas: fz.linhas.map((l) => Object.assign({ id: uid(), ord: ++o, fin: !!l.exec, u: Date.now() }, l))
+    };
+  }, tratDaFicha2 = function(fz) {
+    for (const l of fz.linhas) {
+      const m = /(\d+)\s*tratamentos?\s*[x×]\s*(\d+)\s*(repeti|bloco)/i.exec(l.crono + " " + l.tipo);
+      if (m) return { nTrat: +m[1], nBl: +m[2] };
+    }
+    return null;
+  }, linhasOrd2 = function(ex) {
+    return (ex.ficha && ex.ficha.linhas ? ex.ficha.linhas : []).filter((l) => !S.del[l.id]).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+  }, novaFicha2 = function(ex) {
+    return {
+      t1: ex.nome.toUpperCase(),
+      t2: "",
+      variedade: "",
+      espac1: "",
+      espac2: "",
+      plha: String(ex.plantasHa || ""),
+      local: ex.local || "",
+      hu: Date.now(),
+      linhas: [{ id: uid(), ord: 1, prog: "", exec: "", tipo: "Instalação", crono: ex.nTrat + " tratamentos x " + ex.blocos.length + " repetições", obs: "", resp: "", fin: false, u: Date.now() }]
+    };
+  }, dataDe2 = function(s) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(txt(s));
+    if (!m) return null;
+    let y = +m[3];
+    if (y < 100) y += 2e3;
+    return new Date(y, +m[2] - 1, +m[1]);
+  }, statusLinha2 = function(ex, l) {
+    if (l.fin) return '<span class="tag ok">Concluído</span>';
+    const avs = ex.avaliacoes.filter((a) => a.linhaId === l.id);
+    if (avs.length) {
+      const p = avg2(avs.map((a) => progresso2(ex, a)));
+      return `<span class="tag warn">${Math.round(p * 100)}% coletado</span>`;
+    }
+    const d = dataDe2(l.prog), h = /* @__PURE__ */ new Date();
+    h.setHours(0, 0, 0, 0);
+    if (d && d < h && !l.exec) return '<span class="tag late">Atrasado</span>';
+    return "";
+  }, sugerirModelos2 = function(t0) {
+    const t = norm(t0), r = [], add = (id) => {
+      if (S.modelos.some((m) => m.id === id) && r.indexOf(id) < 0) r.push(id);
+    };
+    if (/ALTURA|COPA|CAULE|GALHO|RAMO/.test(t)) add("m-bio");
+    if (/CLOROFILA/.test(t)) add("m-clo");
+    if (/ENFOLHAMENTO/.test(t)) add("m-enf");
+    else if (/CRESCIMENTO|\bNOS\b/.test(t)) add("m-cresc");
+    if (/FERRUGEM|CERCOSPORA|PHOMA|DOENCA/.test(t)) add("m-doe");
+    if (/MINEIRO|MINADA/.test(t)) add("m-bm");
+    if (/BROCA/.test(t)) add("m-broca");
+    if (/VIGOR/.test(t)) add("m-vig");
+    if (/\bNOTA/.test(t)) add("m-nota");
+    if (/PRODUTIVIDADE|COLHEITA|RENDIMENTO|PENEIRA/.test(t)) add("m-colh");
+    return r;
+  }, fichaHtml2 = function(ex) {
+    const f = ex.ficha;
+    if (!f) return `<div class="card"><h2>Ficha azul</h2><p>Este experimento ainda não tem ficha azul (cronograma de manejos e avaliações).</p><div class="grid2" style="margin-top:8px"><button id="fz-new">Montar ficha azul</button><button id="fz-imp">Importar ficha (.xlsx)</button></div></div>`;
+    const L = linhasOrd2(ex), esp = [f.espac1, f.espac2].filter(Boolean).join(" × ");
+    return `<div class="card fz"><div class="fz-top"><div class="fz-t"><b>${esc(f.t1 || ex.nome)}</b>${f.t2 ? `<span>${esc(f.t2)}</span>` : ""}</div>
+  <dl><div><dt>Variedade</dt><dd>${esc(f.variedade) || "–"}</dd></div><div><dt>Espaçamento</dt><dd>${esc(esp) || "–"}</dd></div><div><dt>PL/HA</dt><dd>${esc(f.plha) || "–"}</dd></div><div><dt>Local</dt><dd>${esc(f.local) || "–"}</dd></div></dl></div>
+  <div class="fl fz-cab"><span>Programado</span><span>Executado</span><span>Tipo · Cronograma</span></div>
+  ${L.map((l) => `<div class="fl${ehAval(l) ? " av" : ""}${l.fin ? " fin" : ""}" data-l="${esc(l.id)}"><div class="fl-p">${esc(l.prog) || "–"}</div><div class="fl-e">${l.exec ? esc(l.exec) : '<span class="mut">—</span>'} ${statusLinha2(ex, l)}</div>
+   <div class="fl-c"><b>${esc(l.tipo)}</b><span>${esc(l.crono)}</span>${l.obs || l.resp ? `<small>${[l.obs && "Obs: " + esc(l.obs), l.resp && "Resp.: " + esc(l.resp)].filter(Boolean).join(" · ")}</small>` : ""}</div></div>`).join("") || "<p>Nenhuma linha.</p>"}
+  <div class="grid2" style="margin-top:10px"><button id="fz-add">+ Manejo ou avaliação</button><button id="fz-cab">Editar cabeçalho</button></div></div>`;
+  }, bindFicha2 = function(ex) {
+    const q = (s) => document.querySelector(s);
+    const n = q("#fz-new");
+    if (n) n.onclick = async () => {
+      if (await locked()) return;
+      ex.ficha = novaFicha2(ex);
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      render2();
+    };
+    const i = q("#fz-imp");
+    if (i) i.onclick = async () => {
+      if (await locked()) return;
+      importarFichaPara(ex);
+    };
+    const a = q("#fz-add");
+    if (a) a.onclick = async () => {
+      if (await locked()) return;
+      editarLinha2(ex, { id: uid(), prog: "", exec: "", tipo: "", crono: "", obs: "", resp: "", fin: false }, true);
+    };
+    const c = q("#fz-cab");
+    if (c) c.onclick = async () => {
+      if (await locked()) return;
+      editarCabecalho2(ex);
+    };
+    document.querySelectorAll("[data-l]").forEach((x) => x.onclick = () => {
+      const l = ex.ficha.linhas.find((y) => y.id === x.dataset.l);
+      if (l) editarLinha2(ex, l, false);
+    });
+  }, editarCabecalho2 = function(ex) {
+    const f = ex.ficha, F = [["t1", "Título (ensaio)"], ["t2", "Subtítulo"], ["variedade", "Variedade"], ["plha", "PL/HA"], ["espac1", "Espaçamento (entre linhas)"], ["espac2", "Espaçamento (entre plantas)"], ["local", "Local"]];
+    const d = modal2(`<h3>Cabeçalho da ficha azul</h3><div class="grid2">${F.map((x) => `<div><label>${x[1]}</label><input data-k="${x[0]}" value="${esc(f[x[0]] || "")}"></div>`).join("")}</div>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Salvar</button></div>`);
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#o").onclick = () => {
+      d.querySelectorAll("[data-k]").forEach((x) => f[x.dataset.k] = x.value.trim());
+      f.hu = Date.now();
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      fechar2();
+      render2();
+    };
+  }, editarLinha2 = function(ex, l, nova) {
+    const lib = unlocked, trava = l.fin && !unlocked, avs = ex.avaliacoes.filter((a) => a.linhaId === l.id), dis = (b) => b ? " disabled" : "";
+    const d = modal2(`<h3>${nova ? "Novo manejo ou avaliação" : esc(l.tipo || "Linha da ficha")}</h3>
+  ${lib ? "" : `<p class="lockline">${IC.lock} Programado, tipo e cronograma só com senha</p>`}
+  <div class="grid2"><div><label>Programado</label><input id="l-p" value="${esc(l.prog)}"${dis(!lib)} placeholder="dd/mm/aaaa ou mês"></div>
+  <div><label>Tipo</label><input id="l-t" list="tiposl" value="${esc(l.tipo)}"${dis(!lib)} placeholder="ex.: 1ª Aplicação"></div></div>
+  <datalist id="tiposl">${TIPOS.map((t) => `<option value="${esc(t)}">`).join("")}</datalist>
+  <label>Cronograma</label><textarea id="l-c" rows="3"${dis(!lib)}>${esc(l.crono)}</textarea>
+  <div class="grid2"><div><label>Executado</label><div class="row" style="flex-wrap:nowrap"><input id="l-e" value="${esc(l.exec)}"${dis(trava)} placeholder="dd/mm/aaaa"><button id="l-h" style="flex:none"${dis(trava)}>Hoje</button></div></div>
+  <div><label>Responsável</label><input id="l-r" value="${esc(l.resp)}"${dis(trava)}></div></div>
+  <label>Obs</label><textarea id="l-o" rows="2"${dis(trava)}>${esc(l.obs)}</textarea>
+  ${l.fin ? `<p class="lockline">${IC.lock} Concluído: alterar só com senha</p>` : ""}
+  ${!nova && (ehAval(l) || avs.length) ? `<h3 style="margin-top:14px;font-size:16px">Avaliações desta linha</h3>${avs.length ? `<div class="list">${avs.map((a) => `<div class="it" data-oa="${esc(a.id)}" style="cursor:pointer"><div><b>${esc(a.titulo)}</b><span>${a.concluida ? "Finalizada" : Math.round(progresso2(ex, a) * 100) + "% coletado"}</span></div>${IC.next}</div>`).join("")}</div>` : '<p style="font-size:14px;color:var(--mute)">Nenhuma avaliação criada para esta linha.</p>'}
+   ${l.fin ? "" : '<div class="grid2"><button class="pri" id="l-av">Criar avaliação</button><button id="l-vi">Vincular existente</button></div>'}` : ""}
+  <div class="grid2" style="margin-top:14px">${nova ? "" : l.fin ? '<button id="l-re">Reabrir (senha)</button>' : '<button id="l-fi">Marcar como concluído</button>'}
+  ${lib && !nova ? '<button id="l-up">Subir</button><button id="l-dn">Descer</button><button class="dang" id="l-del">Excluir linha</button>' : ""}
+  <button class="ghost" id="l-x">Cancelar</button><button class="pri" id="l-ok">Salvar</button></div>`);
+    const q = (s) => d.querySelector(s);
+    const aplicar = () => {
+      if (lib) {
+        l.prog = q("#l-p").value.trim();
+        l.tipo = q("#l-t").value.trim();
+        l.crono = q("#l-c").value.trim();
+      }
+      if (!trava) {
+        l.exec = q("#l-e").value.trim();
+        l.resp = q("#l-r").value.trim();
+        l.obs = q("#l-o").value.trim();
+      }
+      if (nova) {
+        if (!ex.ficha) ex.ficha = novaFicha2(ex);
+        if (!ex.ficha.linhas.some((x) => x.id === l.id)) {
+          l.ord = Math.max.apply(null, ex.ficha.linhas.map((x) => x.ord || 0).concat([0])) + 1;
+          ex.ficha.linhas.push(l);
+        }
+      }
+      l.u = Date.now();
+      ex.u = l.u;
+      save2();
+      agendarSync2();
+    };
+    q("#l-x").onclick = fechar2;
+    q("#l-h").onclick = () => {
+      q("#l-e").value = fdate(today());
+    };
+    q("#l-ok").onclick = () => {
+      if (nova && !q("#l-t").value.trim()) return toast2("Informe o tipo");
+      aplicar();
+      fechar2();
+      render2();
+    };
+    const fi = q("#l-fi");
+    if (fi) fi.onclick = () => {
+      aplicar();
+      if (!l.exec) l.exec = fdate(today());
+      l.fin = true;
+      l.u = Date.now();
+      ex.u = l.u;
+      save2();
+      agendarSync2();
+      fechar2();
+      render2();
+    };
+    const re = q("#l-re");
+    if (re) re.onclick = async () => {
+      if (await locked()) return;
+      l.fin = false;
+      l.u = Date.now();
+      ex.u = l.u;
+      save2();
+      agendarSync2();
+      fechar2();
+      render2();
+    };
+    const mv = (dir) => {
+      const L = linhasOrd2(ex), i = L.indexOf(l), j = i + dir;
+      if (j < 0 || j >= L.length) return;
+      L.forEach((x, k) => x.ord = k + 1);
+      const t = L[i].ord;
+      L[i].ord = L[j].ord;
+      L[j].ord = t;
+      L[i].u = L[j].u = Date.now();
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      fechar2();
+      render2();
+    };
+    const up = q("#l-up");
+    if (up) up.onclick = () => mv(-1);
+    const dn = q("#l-dn");
+    if (dn) dn.onclick = () => mv(1);
+    const de = q("#l-del");
+    if (de) de.onclick = async () => {
+      const r = await escolha2("Excluir esta linha da ficha?", esc(l.tipo + " " + l.prog), ["Excluir"], true);
+      if (r !== 0) return;
+      S.del[l.id] = Date.now();
+      ex.ficha.linhas = ex.ficha.linhas.filter((x) => x !== l);
+      ex.avaliacoes.forEach((a) => {
+        if (a.linhaId === l.id) {
+          a.linhaId = null;
+          a.mu = Date.now();
+        }
+      });
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      fechar2();
+      render2();
+    };
+    const av = q("#l-av");
+    if (av) av.onclick = () => {
+      aplicar();
+      fechar2();
+      novaAvalDeLinha2(ex, l);
+    };
+    const vi = q("#l-vi");
+    if (vi) vi.onclick = () => {
+      aplicar();
+      const livres = ex.avaliacoes.filter((a) => a.linhaId !== l.id);
+      if (!livres.length) return toast2("Não há outras avaliações no experimento");
+      fechar2();
+      const d2 = modal2(`<h3>Vincular avaliação</h3><div class="list">${livres.map((a) => `<div class="it" data-va="${esc(a.id)}" style="cursor:pointer"><div><b>${esc(a.titulo)}</b><span>${fdate(a.data)}</span></div>${IC.next}</div>`).join("")}</div><button class="ghost" id="c" style="width:100%;margin-top:10px">Cancelar</button>`);
+      d2.querySelector("#c").onclick = fechar2;
+      d2.querySelectorAll("[data-va]").forEach((x) => x.onclick = () => {
+        const a = A(ex, x.dataset.va);
+        a.linhaId = l.id;
+        a.mu = Date.now();
+        save2();
+        agendarSync2();
+        fechar2();
+        toast2("Avaliação vinculada");
+        render2();
+      });
+    };
+    d.querySelectorAll("[data-oa]").forEach((x) => x.onclick = () => {
+      fechar2();
+      go({ n: "aval", ex: ex.id, av: x.dataset.oa });
+    });
+  }, concluirLinhaSePronta2 = function(ex, av) {
+    if (!av.linhaId || !ex.ficha) return;
+    const l = ex.ficha.linhas.find((x) => x.id === av.linhaId);
+    if (!l || l.fin) return;
+    const avs = ex.avaliacoes.filter((a) => a.linhaId === l.id);
+    if (avs.every((a) => a.concluida)) {
+      l.fin = true;
+      if (!l.exec) l.exec = fdate(av.data);
+      l.u = Date.now();
+      ex.u = l.u;
+    }
+  }, criarAval2 = function(ex, m0, data, linhaId, titulo, nPl) {
+    const m = clone(m0);
+    if (m.modo === "plantas" && nPl) m.nPlantas = Math.max(1, Math.min(100, nPl));
+    const n = ex.avaliacoes.filter((a) => a.modeloId === m.id).length + 1;
+    const av = { id: uid(), mu: Date.now(), modeloId: m.id, modelo: m, titulo: titulo || (m.unica && n === 1 ? m.rotulo : `${n}ª Avaliação de ${m.rotulo}`), data: data || today(), dados: {}, concluida: false, ordemColeta: m.ordem, linhaId: linhaId || null, u: Date.now() };
+    ex.avaliacoes.push(av);
+    return av;
+  }, novaAval2 = function(ex) {
+    const L = linhasOrd2(ex).filter((l) => ehAval(l) && !l.fin);
+    if (!L.length) return novaAvalManual2(ex, null);
+    const d = modal2(`<h3>Nova avaliação</h3><p style="font-size:14px;color:var(--mute)">Avaliações programadas na ficha azul:</p><div class="list">${L.map((l) => {
+      const n = ex.avaliacoes.filter((a) => a.linhaId === l.id).length;
+      return `<div class="it" data-ln="${esc(l.id)}" style="cursor:pointer"><div><b>${esc(l.tipo)}${l.prog ? " · " + esc(l.prog) : ""}</b><span>${esc(l.crono)}</span>${n ? `<span>${n} já criada${n > 1 ? "s" : ""}</span>` : ""}</div>${IC.next}</div>`;
+    }).join("")}</div>
+  <button id="man" style="width:100%;margin-top:10px">Outra avaliação (escolher o modelo)</button><button class="ghost" id="c" style="width:100%;margin-top:8px">Cancelar</button>`);
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#man").onclick = () => {
+      fechar2();
+      novaAvalManual2(ex, null);
+    };
+    d.querySelectorAll("[data-ln]").forEach((x) => x.onclick = () => {
+      fechar2();
+      novaAvalDeLinha2(ex, ex.ficha.linhas.find((l) => l.id === x.dataset.ln));
+    });
+  }, novaAvalDeLinha2 = function(ex, l) {
+    const t = l.tipo + " " + l.crono, sug = sugerirModelos2(t).filter((id) => {
+      const m = S.modelos.find((x) => x.id === id);
+      return !(m.unica && ex.avaliacoes.some((a) => a.modeloId === id && a.linhaId !== l.id));
+    });
+    const pm = /(\d+)\s*plantas?\s*\/?\s*parcela/i.exec(t), nPl = pm ? +pm[1] : null;
+    const ord = S.modelos.slice().sort((a, b) => (sug.indexOf(a.id) < 0) - (sug.indexOf(b.id) < 0));
+    const d = modal2(`<h3>${esc(l.tipo)}</h3><p style="font-size:14px">${esc(l.crono)}</p><label>O que vai ser avaliado</label>
+  ${ord.map((m) => `<label class="chk"><input type="checkbox" value="${esc(m.id)}"${sug.indexOf(m.id) >= 0 ? " checked" : ""}><span>${esc(m.nome)}${m.modo === "plantas" ? ` <span style="color:var(--mute)">· ${nPl && sug.indexOf(m.id) >= 0 ? nPl : m.nPlantas} pl./parcela</span>` : ""}</span></label>`).join("")}
+  <label>Data da avaliação</label><input id="d" type="date" value="${today()}">
+  <div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Criar e começar</button></div>`);
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#o").onclick = () => {
+      const ids = Array.prototype.slice.call(d.querySelectorAll("input[type=checkbox]:checked")).map((x) => x.value);
+      if (!ids.length) return toast2("Marque ao menos um item");
+      const criadas = ids.map((id) => criarAval2(ex, S.modelos.find((m) => m.id === id), d.querySelector("#d").value, l.id, null, sug.indexOf(id) >= 0 ? nPl : null));
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      fechar2();
+      if (criadas.length === 1) go({ n: "aval", ex: ex.id, av: criadas[0].id });
+      else {
+        toast2(criadas.length + " avaliações criadas");
+        render2();
+      }
+    };
+  }, novaAvalManual2 = function(ex, linhaId) {
+    const L = linhasOrd2(ex).filter((l) => ehAval(l));
+    const d = modal2(`<h3>Nova avaliação</h3><label>Modelo</label><select id="m">${S.modelos.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("")}</select>
+ <label>Título (nome da aba na planilha)</label><input id="t"><div class="grid2"><div><label>Data</label><input id="d" type="date" value="${today()}"></div><div id="npw"><label>Plantas por parcela</label><input id="np" type="number" inputmode="numeric" min="1" max="100"></div></div>
+ ${L.length ? `<label>Linha da ficha azul (opcional)</label><select id="ln"><option value="">— nenhuma —</option>${L.map((l) => `<option value="${esc(l.id)}"${l.id === linhaId ? " selected" : ""}>${esc(l.tipo + (l.prog ? " · " + l.prog : ""))}</option>`).join("")}</select>` : ""}
+ <p id="mo" style="font-size:14px;color:var(--mute)"></p><div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Começar</button></div>`);
+    const sel = d.querySelector("#m"), upd = () => {
+      const m = S.modelos.find((x) => x.id === sel.value), n = ex.avaliacoes.filter((a) => a.modeloId === m.id).length + 1;
+      d.querySelector("#t").value = m.unica && n === 1 ? m.rotulo : `${n}ª Avaliação de ${m.rotulo}`;
+      d.querySelector("#npw").style.display = m.modo === "plantas" ? "" : "none";
+      d.querySelector("#np").value = m.nPlantas;
+      d.querySelector("#mo").textContent = (m.modo === "plantas" ? "Por planta: " : "Por parcela: ") + m.vars.map((v) => v.nome).join(", ");
+    };
+    sel.onchange = upd;
+    upd();
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#o").onclick = () => {
+      const ln = d.querySelector("#ln"), m = S.modelos.find((x) => x.id === sel.value);
+      const av = criarAval2(ex, m, d.querySelector("#d").value, ln && ln.value || null, d.querySelector("#t").value.trim(), parseInt(d.querySelector("#np").value) || null);
+      ex.u = Date.now();
+      save2();
+      agendarSync2();
+      fechar2();
+      go({ n: "aval", ex: ex.id, av: av.id });
+    };
+  }, sheetFicha2 = function(ex, name) {
+    const f = ex.ficha, sh = new Sh(name), L = linhasOrd2(ex);
+    sh.set(0, 0, f.t1 || ex.nome, 8);
+    sh.set(1, 0, f.t2 || "", 8);
+    sh.merge(0, 0, 0, 1);
+    sh.merge(1, 0, 1, 1);
+    const H = [["VARIEDADE", f.variedade], ["ESPAÇAMENTO", [f.espac1, f.espac2].filter(Boolean).join(" × ")], ["PL/HA", f.plha], ["LOCAL", f.local]];
+    H.forEach((h, i) => {
+      sh.set(0, 2 + i, h[0], 9);
+      sh.set(1, 2 + i, h[1] || "", 3);
+    });
+    ["PROGRAMADO", "EXECUTADO", "TIPO", "CRONOGRAMA", "OBS", "RESPONSÁVEL"].forEach((h, c) => sh.set(2, c, h, 9));
+    L.forEach((l, i) => {
+      const a = ehAval(l), r = 3 + i;
+      [l.prog, l.exec, l.tipo, l.crono, l.obs, l.resp].forEach((v, c) => sh.set(r, c, v || "", c === 3 || c >= 4 ? a ? 11 : 10 : a ? 12 : 3));
+    });
+    sh.w[0] = 14;
+    sh.w[1] = 14;
+    sh.w[2] = 16;
+    sh.w[3] = 62;
+    sh.w[4] = 22;
+    sh.w[5] = 22;
+    sh.w[6] = 4;
+    return sh;
   }, modal2 = function(html, mount) {
     const b = document.createElement("div");
     b.className = "mb";
@@ -786,13 +1619,15 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
  <div class="grid2" style="margin-top:8px">${S.sync.url ? '<button class="pri" id="sy">Sincronizar agora</button>' : ""}<button id="cfgs">${S.sync.url ? "Configurar" : "Ligar sincronização"}</button></div></div>
  <button class="pri" id="inst" style="width:100%;margin-top:8px">Instalar no celular / compartilhar com a equipe</button>
  <button class="ghost" id="cfg" style="width:100%;margin-top:8px">Alterar senha</button>
- <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 6</b> · 03/12/2026</p>
+ <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 7</b> · 04/12/2026</p>
  <input type="file" id="fimp" accept=".json,application/json" hidden></div>`;
     bindTop2();
     document.querySelectorAll("[data-ex]").forEach((c) => c.onclick = () => go({ n: "exp", ex: c.dataset.ex }));
     $("#novo").onclick = async () => {
       if (await locked()) return;
-      formExp2(null);
+      const r = await escolha2("Novo experimento", "Monte a partir das planilhas Excel do experimento (avaliações e/ou ficha azul) ou preencha à mão.", ["Importar planilhas (.xlsx)", "Preencher manualmente"]);
+      if (r === 0) importarExperimento();
+      else if (r === 1) formExp2(null);
     };
     $("#mods").onclick = () => go({ n: "modelos" });
     const sy = $("#sy");
@@ -815,10 +1650,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       d.querySelector("#c").onclick = fechar2;
       const s = d.querySelector("#shr");
       if (s) s.onclick = async () => {
-        const txt = "App de avaliações de campo – Fundação Procafé. Abra o link e adicione à tela inicial: " + url;
+        const txt2 = "App de avaliações de campo – Fundação Procafé. Abra o link e adicione à tela inicial: " + url;
         try {
           if (navigator.share) {
-            await navigator.share({ title: "Procafé Campo", text: txt, url });
+            await navigator.share({ title: "Procafé Campo", text: txt2, url });
             return;
           }
         } catch (e) {
@@ -891,14 +1726,17 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           a.data = av.data;
           a.concluida = av.concluida;
           a.ordemColeta = av.ordemColeta;
+          a.linhaId = av.linhaId || null;
           a.mu = av.mu;
         }
       }
+      const fz = mesclarFicha2(cur.ficha, ex.ficha, del);
       if ((ex.u || 0) > (cur.u || 0)) {
         const avs = cur.avaliacoes;
         Object.assign(cur, cp(ex));
         cur.avaliacoes = avs;
       }
+      if (fz) cur.ficha = fz;
     }
     for (const m of I.modelos || []) {
       if (del[m.id]) continue;
@@ -907,9 +1745,25 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       else if ((m.u || 0) > (B.modelos[i].u || 0)) B.modelos[i] = cp(m);
     }
     B.experimentos = B.experimentos.filter((x) => !del[x.id]);
-    for (const ex of B.experimentos) ex.avaliacoes = ex.avaliacoes.filter((a) => !del[a.id]);
+    for (const ex of B.experimentos) {
+      ex.avaliacoes = ex.avaliacoes.filter((a) => !del[a.id]);
+      if (ex.ficha && ex.ficha.linhas) ex.ficha.linhas = ex.ficha.linhas.filter((l) => !del[l.id]);
+    }
     B.modelos = B.modelos.filter((m) => !del[m.id]);
     return B;
+  }, mesclarFicha2 = function(a, b, del) {
+    const cp = (o) => JSON.parse(JSON.stringify(o));
+    if (!b) return a || null;
+    if (!a) return cp(b);
+    const r = (b.hu || 0) > (a.hu || 0) ? Object.assign(cp(b), { linhas: a.linhas || [] }) : a;
+    const L = r.linhas = r.linhas || [];
+    for (const l of b.linhas || []) {
+      const i = L.findIndex((x) => x.id === l.id);
+      if (i < 0) L.push(cp(l));
+      else if ((l.u || 0) > (L[i].u || 0)) L[i] = cp(l);
+    }
+    r.linhas = L.filter((l) => !del[l.id]);
+    return r;
   }, importar2 = function(e) {
     const f = e.target.files[0];
     e.target.value = "";
@@ -982,23 +1836,34 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }, exp2 = function() {
     const ex = E(view.ex);
     if (!ex) return go({ n: "home" });
+    const lin = (id) => {
+      const l = ex.ficha && ex.ficha.linhas.find((x) => x.id === id);
+      return l ? l.tipo : "";
+    };
     $("#app").innerHTML = top2(ex.nome, [ex.safra && "Safra " + ex.safra, ex.local].filter(Boolean).join(" · ") || `${ex.nTrat} trat. × ${ex.blocos.length} blocos`, true) + `<div class="wrap">
+ <button class="pri" id="nova0" style="width:100%;min-height:50px;margin-bottom:12px">+ Nova avaliação</button>
+ ${fichaHtml2(ex)}
  <div class="card"><h2>Avaliações</h2>${ex.avaliacoes.length ? `<div class="list">${ex.avaliacoes.map((av) => {
       const p = progresso2(ex, av);
-      return `<div class="it" data-av="${esc(av.id)}" style="cursor:pointer"><div><b>${esc(av.titulo)}</b><span>${fdate(av.data)} · ${esc(av.modelo.nome)}</span><div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div></div>${av.concluida ? '<span class="tag ok">Finalizada</span>' : `<span class="tag ${p ? "warn" : ""}">${Math.round(p * 100)}%</span>`}</div>`;
+      return `<div class="it" data-av="${esc(av.id)}" style="cursor:pointer"><div><b>${esc(av.titulo)}</b><span>${fdate(av.data)} · ${esc(av.modelo.nome)}${av.linhaId && lin(av.linhaId) ? " · ficha: " + esc(lin(av.linhaId)) : ""}</span><div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div></div>${av.concluida ? '<span class="tag ok">Finalizada</span>' : `<span class="tag ${p ? "warn" : ""}">${Math.round(p * 100)}%</span>`}</div>`;
     }).join("")}</div>` : "<p>Nenhuma avaliação ainda. Toque em “Nova avaliação”.</p>"}</div>
  <button class="pri" id="nova" style="width:100%;min-height:54px;margin-bottom:8px">+ Nova avaliação</button>
  <button id="xl" style="width:100%;margin-bottom:8px">Gerar planilha do experimento (.xlsx)</button>
  <div class="card"><h2>Estrutura</h2><p>${ex.nTrat} tratamentos · blocos ${ex.blocos.join(", ")} · ${ex.plantasHa} plantas/ha · caminhamento ${ex.ordem === "bloco" ? "por bloco" : "por tratamento"}</p>
  ${ex.tratNomes && ex.tratNomes.some((x) => x) ? `<p>${ex.tratNomes.map((n, i) => n ? `T${i + 1}: ${esc(n)}` : "").filter(Boolean).join(" · ")}</p>` : ""}${ex.obs ? `<p>${esc(ex.obs)}</p>` : ""}
- <div class="grid2" style="margin-top:10px"><button id="ed">Editar</button><button id="dup">Duplicar</button><button id="sh">Enviar p/ outro celular</button><button class="dang" id="del">Excluir</button></div></div></div>`;
+ <div class="grid2" style="margin-top:10px"><button id="ed">Editar</button><button id="dup">Duplicar</button><button id="fzi">Importar ficha azul (.xlsx)</button><button id="sh">Enviar p/ outro celular</button><button class="dang" id="del">Excluir</button></div></div></div>`;
     bindTop2(() => go({ n: "home" }));
+    bindFicha2(ex);
     document.querySelectorAll("[data-av]").forEach((c) => c.onclick = () => go({ n: "aval", ex: ex.id, av: c.dataset.av }));
-    $("#nova").onclick = () => novaAval2(ex);
+    $("#nova").onclick = $("#nova0").onclick = () => novaAval2(ex);
     $("#xl").onclick = () => exportarXlsx(ex);
     $("#ed").onclick = async () => {
       if (await locked()) return;
       formExp2(ex);
+    };
+    $("#fzi").onclick = async () => {
+      if (await locked()) return;
+      importarFichaPara(ex);
     };
     $("#dup").onclick = async () => {
       if (await locked()) return;
@@ -1006,11 +1871,19 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       n.id = uid();
       n.nome = ex.nome + " (cópia)";
       n.avaliacoes = [];
+      if (n.ficha) n.ficha.linhas.forEach((l) => {
+        l.id = uid();
+        l.exec = "";
+        l.obs = "";
+        l.resp = "";
+        l.fin = false;
+        l.u = Date.now();
+      });
       n.u = Date.now();
       S.experimentos.push(n);
       save2();
       agendarSync2();
-      toast2("Experimento duplicado sem as avaliações");
+      toast2("Experimento duplicado (ficha sem execução, sem avaliações)");
       go({ n: "exp", ex: n.id });
     };
     $("#sh").onclick = () => entregar(slug("experimento_" + ex.nome) + ".json", new TextEncoder().encode(JSON.stringify({ tipo: "procafe-experimento", experimento: ex })), "application/json");
@@ -1024,30 +1897,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         agendarSync2();
         go({ n: "home" });
       }
-    };
-  }, novaAval2 = function(ex) {
-    const d = modal2(`<h3>Nova avaliação</h3><label>Modelo</label><select id="m">${S.modelos.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("")}</select>
- <label>Título (nome da aba na planilha)</label><input id="t"><div class="grid2"><div><label>Data</label><input id="d" type="date" value="${today()}"></div><div id="npw"><label>Plantas por parcela</label><input id="np" type="number" inputmode="numeric" min="1" max="100"></div></div>
- <p id="mo" style="font-size:14px;color:var(--mute)"></p><div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Começar</button></div>`);
-    const sel = d.querySelector("#m"), upd = () => {
-      const m = S.modelos.find((x) => x.id === sel.value), n = ex.avaliacoes.filter((a) => a.modeloId === m.id).length + 1;
-      d.querySelector("#t").value = m.unica && n === 1 ? m.rotulo : `${n}ª Avaliação de ${m.rotulo}`;
-      d.querySelector("#npw").style.display = m.modo === "plantas" ? "" : "none";
-      d.querySelector("#np").value = m.nPlantas;
-      d.querySelector("#mo").textContent = m.modo === "plantas" ? `Por planta: ${m.vars.map((v) => v.nome).join(", ")}` : `Por parcela: ${m.vars.map((v) => v.nome).join(", ")}`;
-    };
-    sel.onchange = upd;
-    upd();
-    d.querySelector("#c").onclick = fechar2;
-    d.querySelector("#o").onclick = () => {
-      const m = clone(S.modelos.find((x) => x.id === sel.value));
-      if (m.modo === "plantas") m.nPlantas = Math.max(1, Math.min(100, parseInt(d.querySelector("#np").value) || m.nPlantas));
-      const av = { id: uid(), mu: Date.now(), modeloId: m.id, modelo: m, titulo: d.querySelector("#t").value.trim() || m.rotulo, data: d.querySelector("#d").value || today(), dados: {}, concluida: false, ordemColeta: m.ordem, u: Date.now() };
-      ex.avaliacoes.push(av);
-      save2();
-      agendarSync2();
-      fechar2();
-      go({ n: "aval", ex: ex.id, av: av.id });
     };
   }, aval2 = function() {
     const ex = E(view.ex), av = ex && A(ex, view.av);
@@ -1066,7 +1915,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
  <div class="grid2"><button id="res">Ver resultados</button><button id="xl">Planilha desta avaliação</button>
  ${av.concluida ? '<button id="reab">Reabrir</button>' : '<button id="fin">Finalizar avaliação</button>'}<button id="cfg">Data e título</button></div>
  <button class="dang" id="del" style="width:100%;margin-top:8px">Excluir avaliação</button>
- ${av.modelo.obs ? `<p style="font-size:14px;color:var(--mute);margin-top:14px">${esc(av.modelo.obs)}</p>` : ""}</div>`;
+ ${av.modelo.obs ? `<p style="font-size:14px;color:var(--mute);margin-top:14px">${esc(av.modelo.obs)}</p>` : ""}
+ ${(() => {
+      const l = av.linhaId && ex.ficha && ex.ficha.linhas.find((x) => x.id === av.linhaId);
+      return l ? `<p style="font-size:14px;color:var(--mute);margin-top:8px">Ficha azul: <b>${esc(l.tipo)}</b> · ${esc(l.crono)}</p>` : "";
+    })()}</div>`;
     bindTop2(() => go({ n: "exp", ex: ex.id }));
     document.querySelectorAll("[data-k]").forEach((b) => b.onclick = async () => {
       if (av.concluida && await locked()) return;
@@ -1086,6 +1939,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (r == null) return;
       av.concluida = true;
       av.u = av.mu = Date.now();
+      concluirLinhaSePronta2(ex, av);
       save2();
       agendarSync2();
       render2();
@@ -1298,7 +2152,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }, modelos2 = function() {
     $("#app").innerHTML = top2("Modelos de avaliação", "Base para novas avaliações", true) + `<div class="wrap">
  <div class="card"><div class="list">${S.modelos.map((m) => `<div class="it" data-m="${esc(m.id)}" style="cursor:pointer"><div><b>${esc(m.nome)}</b><span>${m.modo === "plantas" ? m.nPlantas + " plantas/parcela" : "por parcela"} · ${m.vars.map((v) => esc(v.code)).join(", ")}${m.calc.length ? " → " + m.calc.map((c) => esc(c.code)).join(", ") : ""}</span></div>${IC.next}</div>`).join("")}</div></div>
- <button class="pri" id="nm" style="width:100%">+ Novo modelo</button>
+ <div class="grid2"><button class="pri" id="nm">+ Novo modelo</button><button id="im">Importar de planilha (.xlsx)</button></div>
  <p style="font-size:13px;color:var(--mute);margin-top:12px">Alterar um modelo não muda avaliações já criadas – cada avaliação guarda a sua cópia.</p></div>`;
     bindTop2(() => go({ n: "home" }));
     document.querySelectorAll("[data-m]").forEach((x) => x.onclick = async () => {
@@ -1308,6 +2162,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     $("#nm").onclick = async () => {
       if (await locked()) return;
       formModelo2(null);
+    };
+    $("#im").onclick = async () => {
+      if (await locked()) return;
+      importarModelos();
     };
   }, formModelo2 = function(orig) {
     const m = orig ? clone(orig) : { id: uid(), nome: "", rotulo: "", modo: "plantas", nPlantas: 25, ordem: "planta", unica: false, obs: "", vars: [V("X1", "Variável 1")], calc: [] };
@@ -1420,7 +2278,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     };
     setTimeout(draw);
   };
-  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, importar = importar2, formExp = formExp2, exp = exp2, novaAval = novaAval2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
+  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, hbuild = hbuild2, inflateRaw = inflateRaw2, unzip = unzip2, lerXlsx = lerXlsx2, dataSerial = dataSerial2, chaveParcela = chaveParcela2, detectarFicha = detectarFicha2, estrutura = estrutura2, codigoDe = codigoDe2, varDeRotulo = varDeRotulo2, codigoColuna = codigoColuna2, rotuloDaAba = rotuloDaAba2, unicoCodigo = unicoCodigo2, detectarAval = detectarAval2, assinatura = assinatura2, modeloPara = modeloPara2, escolherArquivos = escolherArquivos2, nomeDoArquivo = nomeDoArquivo2, fichaDe = fichaDe2, tratDaFicha = tratDaFicha2, linhasOrd = linhasOrd2, novaFicha = novaFicha2, dataDe = dataDe2, statusLinha = statusLinha2, sugerirModelos = sugerirModelos2, fichaHtml = fichaHtml2, bindFicha = bindFicha2, editarCabecalho = editarCabecalho2, editarLinha = editarLinha2, concluirLinhaSePronta = concluirLinhaSePronta2, criarAval = criarAval2, novaAval = novaAval2, novaAvalDeLinha = novaAvalDeLinha2, novaAvalManual = novaAvalManual2, sheetFicha = sheetFicha2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, mesclarFicha = mesclarFicha2, importar = importar2, formExp = formExp2, exp = exp2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
@@ -1474,6 +2332,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   S.del = S.del || {};
   S.sync = S.sync || { url: "", chave: "", ultimo: 0 };
+  const MIGRA3 = S.v < 3;
+  S.v = 3;
   save2();
   try {
     navigator.storage && navigator.storage.persist && navigator.storage.persist();
@@ -1556,10 +2416,10 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   const STY = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>
 <fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="13"/><color rgb="FF14432A"/><name val="Calibri"/></font></fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2E7D4F"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F1E7"/><bgColor indexed="64"/></patternFill></fill></fills>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2E7D4F"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F1E7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC5E063"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD966"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFBDD7EE"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF9DB3A5"/></left><right style="thin"><color rgb="FF9DB3A5"/></right><top style="thin"><color rgb="FF9DB3A5"/></top><bottom style="thin"><color rgb="FF9DB3A5"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<cellXfs count="13"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
@@ -1567,6 +2427,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 <xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const qs = (n) => "'" + n.replace(/'/g, "''") + "'";
   let dlCap = null;
@@ -1716,6 +2581,141 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       render2();
     }
   }
+  const ILB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], ILX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], IDB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], IDX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  let HFIX = null;
+  const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const txt = (v) => v == null ? "" : String(v).trim();
+  const lerBuffer = (f) => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error("não foi possível ler " + f.name));
+    r.readAsArrayBuffer(f);
+  });
+  const XACC = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  async function analisarArquivos(files) {
+    const r = { fichas: [], avals: [], nomes: [], erros: [] };
+    for (const f of files) {
+      try {
+        const shs = lerXlsx2(await lerBuffer(f));
+        let usou = false;
+        for (const sh of shs) {
+          const fz = detectarFicha2(sh);
+          if (fz && fz.linhas.length) {
+            r.fichas.push(fz);
+            usou = true;
+            continue;
+          }
+          const d = detectarAval2(sh);
+          if (d) {
+            d.arquivo = f.name;
+            r.avals.push(d);
+            usou = true;
+          }
+        }
+        if (!usou) r.erros.push(f.name + ": nenhuma tabela reconhecida");
+        else r.nomes.push(f.name);
+      } catch (e) {
+        r.erros.push(f.name + ": " + e.message);
+      }
+    }
+    return r;
+  }
+  async function importarExperimento() {
+    const files = await escolherArquivos2(XACC, true);
+    if (!files.length) return;
+    toast2("Lendo planilhas…");
+    const r = await analisarArquivos(files);
+    if (!r.fichas.length && !r.avals.length) return escolha2("Nada reconhecido", esc(r.erros.join(" · ") || "As planilhas não têm o formato esperado."), ["Ok"]);
+    const fz = r.fichas[0], tf = fz && tratDaFicha2(fz);
+    let nT = tf ? tf.nTrat : Math.max.apply(null, r.avals.map((a) => a.nTrat).concat([0])) || 4;
+    let nB = tf ? tf.nBl : Math.max.apply(null, r.avals.map((a) => a.blocos.length).concat([0])) || 4;
+    const plha = fz && parseInt(String(fz.plha).replace(/\D/g, "")) || (r.avals.find((a) => a.plha) || {}).plha || 4762;
+    const nome = r.avals.length ? nomeDoArquivo2(r.avals[0].arquivo) : [fz.t1, fz.t2].filter(Boolean).join(" ");
+    const novos = [], mapa = r.avals.map((a) => Object.assign({ a }, modeloPara2(a, novos)));
+    const fichaAval = fz && fz.linhas.some((l) => /avalia/i.test(l.tipo));
+    const d = modal2(`<h3>Importar experimento</h3><p style="font-size:14px;color:var(--mute)">Confira o que foi reconhecido. Os valores já anotados nas planilhas não são copiados, só a estrutura.</p>
+  <label>Nome do experimento</label><input id="i-n" value="${esc(nome)}">
+  <div class="grid2"><div><label>Nº de tratamentos</label><input id="i-t" type="number" inputmode="numeric" value="${nT}"></div><div><label>Nº de blocos</label><input id="i-b" type="number" inputmode="numeric" value="${nB}"></div>
+  <div><label>Plantas por hectare</label><input id="i-h" type="number" inputmode="numeric" value="${plha}"></div><div><label>Safra</label><input id="i-s" placeholder="ex.: 26/27"></div></div>
+  <div class="card" style="margin-top:12px"><h2>Ficha azul</h2><p>${fz ? `${fz.linhas.length} linhas · ${esc([fz.t1, fz.t2].filter(Boolean).join(" / "))}${fz.local ? " · " + esc(fz.local) : ""}` : "Não encontrada nos arquivos. Dá para montar ou importar depois."}</p></div>
+  <div class="card"><h2>Avaliações encontradas</h2>${mapa.length ? `<div class="list">${mapa.map((x) => `<div class="it"><div><b>${esc(x.a.aba)}</b><span>${x.m ? (x.novo ? "Modelo novo: " : "Modelo: ") + esc(x.m.nome) : "sem modelo"}</span></div>${x.novo ? '<span class="tag warn">novo</span>' : ""}</div>`).join("")}</div>
+   <label class="chk"><input type="checkbox" id="i-c"${fichaAval ? "" : " checked"}> Criar já essas avaliações (vazias) no experimento</label>` : "<p>Nenhuma.</p>"}</div>
+  ${r.erros.length ? `<p style="font-size:13px;color:var(--red)">${esc(r.erros.join(" · "))}</p>` : ""}
+  <div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Criar experimento</button></div>`);
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#o").onclick = () => {
+      const g = (s) => d.querySelector(s).value.trim();
+      if (!g("#i-n")) return toast2("Informe o nome");
+      const nt = Math.max(1, Math.min(60, parseInt(g("#i-t")) || 1)), nb = Math.max(1, Math.min(16, parseInt(g("#i-b")) || 1));
+      const ex = expPadrao2(g("#i-n"), nt, LET.slice(0, nb), +g("#i-h") || 4762);
+      ex.safra = g("#i-s");
+      ex.u = Date.now();
+      if (fz) {
+        ex.ficha = fichaDe2(fz);
+        if (!ex.local) ex.local = fz.local;
+      }
+      for (const m of novos) S.modelos.push(m);
+      const cria = d.querySelector("#i-c");
+      if (cria && cria.checked) {
+        for (const x of mapa) if (x.m) criarAval2(ex, x.m, today(), null, x.a.aba, x.m.modo === "plantas" && x.a.spec ? x.a.spec.nPlantas : null);
+      }
+      S.experimentos.push(ex);
+      save2();
+      agendarSync2();
+      fechar2();
+      toast2("Experimento criado");
+      go({ n: "exp", ex: ex.id });
+    };
+  }
+  async function importarFichaPara(ex) {
+    const files = await escolherArquivos2(XACC, false);
+    if (!files.length) return;
+    const r = await analisarArquivos(files);
+    if (!r.fichas.length) return escolha2("Ficha não encontrada", "Não achei a tabela com as colunas Programado / Executado / Tipo / Produto (ou Cronograma) nessa planilha.", ["Ok"]);
+    if (ex.ficha && linhasOrd2(ex).length) {
+      const q = await escolha2("Substituir a ficha azul?", "Este experimento já tem ficha. As linhas atuais serão trocadas pelas da planilha.", ["Substituir"], true);
+      if (q !== 0) return;
+      for (const l of ex.ficha.linhas) S.del[l.id] = Date.now();
+    }
+    ex.ficha = fichaDe2(r.fichas[0]);
+    ex.u = Date.now();
+    save2();
+    agendarSync2();
+    toast2("Ficha azul importada");
+    render2();
+  }
+  async function importarModelos() {
+    const files = await escolherArquivos2(XACC, true);
+    if (!files.length) return;
+    const r = await analisarArquivos(files);
+    const novos = [];
+    r.avals.forEach((a) => {
+      if (!a.modeloId) modeloPara2(a, novos);
+    });
+    for (const m of novos) S.modelos.push(m);
+    save2();
+    agendarSync2();
+    render2();
+    escolha2(novos.length ? "Modelos importados" : "Nada novo", novos.length ? novos.map((m) => "• " + esc(m.nome)).join("<br>") : "As avaliações dessas planilhas já existem como modelos no app." + (r.erros.length ? "<br>" + esc(r.erros.join(" · ")) : ""), ["Ok"]);
+  }
+  const TIPOS = ["Instalação", "1ª Ana. Solo", "1ª Aplicação", "2ª Aplicação", "3ª Aplicação", "1ª avaliação", "2ª avaliação", "3ª avaliação", "1ª Ana. Foliar", "2ª Ana. Foliar", "Colheita", "Pós colheita", "Outro"];
+  const ehAval = (l) => /avalia|colheita/i.test(l.tipo || "");
+  const BOKASHI_FICHA = [
+    ["01/11/2025", "01/11/2025", "Instalação", "6 tratamentos x 4 repetições", "", 1],
+    ["01/10/2026", "não realizar", "1ª Ana. Solo", "Geral da área 0-20 cm (química)", "", 1],
+    ["02/10/2026", "29/09/2026", "1ª Aplicação", "Aplicação dos tratamentos (T4, 5) VIA FOLHA", "", 1],
+    ["05/11/2026", "05/11/2026", "2ª Aplicação", "Aplicação dos tratamentos (T2, 3, 4, 6) VIA SOLO", "Donato e Murilo; Gabriel Souza", 1],
+    ["05/01/2027", "", "1ª avaliação", "Altura de plantas + Diâm. copa e caule + Pares de galhos (obs: marcar 4 plantas/parcela)", "", 0],
+    ["10/01/2027", "", "3ª Aplicação", "Aplicação dos tratamentos (T3, 4, 6) VIA SOLO", "", 0],
+    ["15/03/2027", "", "1ª Ana. Foliar", "Análise foliar de todas as parcelas", "", 0],
+    ["15/03/2027", "", "2ª avaliação", "Altura de plantas + Diâm. copa e caule + Pares de galhos (obs: marcar 4 plantas/parcela) + CLOROFILA", "", 0],
+    ["15/05/2027", "", "2ª Ana. Foliar", "Análise foliar de todas as parcelas", "", 0],
+    ["15/05/2027", "", "3ª avaliação", "Altura de plantas + Diâm. copa e caule + Pares de galhos (obs: marcar 4 plantas/parcela) + CLOROFILA", "", 0],
+    ["18/05/2027", "", "4ª Aplicação", "Aplicação dos tratamentos (T4, 5) pré-colheita VIA FOLHA", "", 0],
+    ["maio/junho", "", "Colheita", "Medir produtividade de 4 plantas e coletar 4 lts para fazer pós-colheita + MATURAÇÃO", "", 0],
+    ["junho/julho", "", "Pós colheita", "Rendimento (peso coco/beneficiado) + peneira 16 + BEBIDA", "", 0],
+    ["30/10/2027", "", "5ª Aplicação", "Aplicação dos tratamentos (T4, 5) pós-florada", "", 0]
+  ];
   let mstack = [];
   let tt;
   const locked = async () => !await pedirSenha2();
@@ -1753,6 +2753,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       n && n.click();
     }
   });
+  if (MIGRA3) {
+    const bk = S.experimentos.find((x) => x.id === "pre-bokashi-plantio");
+    if (bk && !bk.ficha) {
+      let o = 0;
+      bk.ficha = { t1: "BOKASHI", t2: "PLANTIO", variedade: "", espac1: "", espac2: "", plha: "", local: "FEF", hu: 1, linhas: BOKASHI_FICHA.map((r) => ({ id: "pre-bk-" + ++o, ord: o, prog: r[0], exec: r[1], tipo: r[2], crono: r[3], obs: "", resp: r[4], fin: !!r[5], u: 1 })) };
+    }
+    save2();
+  }
   render2();
   lerHashEquipe();
   agendarSync2(800);
@@ -1765,7 +2773,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }).catch(() => {
     });
   }
-  window.__PROCAFE__ = { montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, get S() {
+  window.__PROCAFE__ = { montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, lerXlsx: lerXlsx2, detectarAval: detectarAval2, detectarFicha: detectarFicha2, inflateRaw: inflateRaw2, get S() {
     return S;
   } };
 }
