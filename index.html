@@ -102,6 +102,12 @@ html.nogap .top>*+*{margin-left:10px}html.nogap .row>*{margin:4px}html.nogap .pa
 .fl .tag{margin-top:4px}.fz-cab{cursor:default;font-size:12px;color:var(--mute);font-weight:700;border-top:0;padding-bottom:4px}.mut{color:var(--mute)}
 .tag.late{background:var(--redl);color:var(--red)}
 @media(max-width:560px){.fl{grid-template-columns:92px minmax(0,1fr)}.fl-c{grid-column:1/-1}.fz-cab{display:none}}
+.mapw{position:relative;flex:1;overflow:hidden;background:var(--bg)}.mapw canvas{position:absolute;top:0;left:0;touch-action:none;display:block}
+.mgps{position:absolute;top:8px;left:8px;right:64px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.mbt{position:absolute;right:8px;top:8px;display:flex;flex-direction:column}.mbt button{width:48px;height:48px;min-height:48px;padding:0;margin-bottom:8px;font-size:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.mleg{position:absolute;left:8px;bottom:34px;background:var(--card);border-radius:10px;padding:6px 10px;font-size:12px;opacity:.92}.mleg span{display:block}.mleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lg1{background:rgba(242,201,76,.6);border:1.5px solid #b07d00}.lg2{background:rgba(198,40,40,.2);border:1.5px solid #c62828}.lg3{background:rgba(46,125,79,.15);border:1px solid rgba(46,125,79,.6)}
+.msheet{background:var(--card);border-top:1px solid var(--line);padding:12px 14px calc(env(safe-area-inset-bottom) + 12px)}.seta{display:inline-block;font-weight:800;color:#1e88e5;font-size:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -1527,6 +1533,583 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     sh.w[5] = 22;
     sh.w[6] = 4;
     return sh;
+  }, kmlParaMapa2 = function(texto) {
+    const d = new DOMParser().parseFromString(texto, "application/xml");
+    const T = (el, t) => Array.prototype.slice.call(el.getElementsByTagNameNS("*", t));
+    const filho = (el, t) => Array.prototype.find.call(el.childNodes, (x) => x.localName === t);
+    const limpa = (s) => String(s || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(div|p)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
+    const coords = (el) => {
+      const c = T(el, "coordinates")[0];
+      if (!c) return [];
+      return c.textContent.trim().split(/\s+/).map((s) => s.split(",").map(Number)).filter((a) => isFinite(a[0]) && isFinite(a[1])).map((a) => [Math.round(a[0] * 1e6) / 1e6, Math.round(a[1] * 1e6) / 1e6]);
+    };
+    const m = { nome: "", limite: null, talhoes: [], exps: [], pts: [] };
+    const dn = T(d, "Document")[0];
+    if (dn) {
+      const n = filho(dn, "name");
+      if (n) m.nome = n.textContent.trim();
+    }
+    T(d, "Placemark").forEach((pm) => {
+      const a = filho(pm, "name"), b = filho(pm, "description"), nome = a ? a.textContent.trim() : "", desc = b ? limpa(b.textContent) : "";
+      const pols = T(pm, "Polygon").map((p) => coords(T(p, "outerBoundaryIs")[0] || p)).filter((c) => c.length >= 3), pt = T(pm, "Point")[0];
+      if (pols.length) {
+        const it = { n: nome, d: desc, p: pols[0] };
+        if (!m.limite && /fazenda/i.test(nome)) m.limite = pols[0];
+        else if (/^talh/i.test(nome)) m.talhoes.push(it);
+        else if (nome && !/sem t[ií]tulo/i.test(nome)) m.exps.push(it);
+      } else if (pt && nome && !/^\?+$/.test(nome)) {
+        const c = coords(pt)[0];
+        if (c) m.pts.push({ n: nome, d: desc, c });
+      }
+    });
+    const nn = (x) => norm(x).replace(/[^A-Z0-9]/g, ""), pol = new Set(m.exps.concat(m.talhoes).map((x) => nn(x.n)));
+    m.pts = m.pts.filter((p) => !pol.has(nn(p.n)));
+    if (!m.limite && !m.talhoes.length && !m.exps.length && !m.pts.length) throw new Error("nenhuma área encontrada no arquivo");
+    m.u = Date.now();
+    return m;
+  }, expDoMapa2 = function(nome) {
+    const a = nnome(nome);
+    if (a.length < 3) return null;
+    let best = null, bl = 0;
+    for (const ex of S.experimentos) {
+      const b = nnome(ex.nome);
+      if (a === b) return ex;
+      if (b.indexOf(a) >= 0 && a.length >= 4 || a.indexOf(b) >= 0 && b.length >= 4) {
+        const l = Math.min(a.length, b.length);
+        if (l > bl) {
+          bl = l;
+          best = ex;
+        }
+      }
+    }
+    return best;
+  }, areaDoExp2 = function(ex) {
+    const M = mapaAtual(), b = nnome(ex.nome);
+    let best = null, bl = 0;
+    for (const e of M.exps) {
+      const a = nnome(e.n);
+      if (a === b) return e;
+      if (b.indexOf(a) >= 0 && a.length >= 4 || a.indexOf(b) >= 0 && b.length >= 4) {
+        const l = Math.min(a.length, b.length);
+        if (l > bl) {
+          bl = l;
+          best = e;
+        }
+      }
+    }
+    return best;
+  }, prepMapa2 = function(m) {
+    const all = [];
+    (m.limite ? [m.limite] : []).concat(m.talhoes.map((t) => t.p), m.exps.map((e) => e.p)).forEach((p) => p.forEach((c) => all.push(c)));
+    m.pts.forEach((p) => all.push(p.c));
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    all.forEach((c) => {
+      x0 = Math.min(x0, c[0]);
+      x1 = Math.max(x1, c[0]);
+      y0 = Math.min(y0, c[1]);
+      y1 = Math.max(y1, c[1]);
+    });
+    const lat0 = (y0 + y1) / 2, lon0 = (x0 + x1) / 2, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540, P = (c) => [(c[0] - lon0) * kx, -(c[1] - lat0) * ky];
+    const cen = (q) => {
+      let A2 = 0, cx = 0, cy = 0;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+        const f = q[j][0] * q[i][1] - q[i][0] * q[j][1];
+        A2 += f;
+        cx += (q[j][0] + q[i][0]) * f;
+        cy += (q[j][1] + q[i][1]) * f;
+      }
+      if (Math.abs(A2) < 1e-9) {
+        let sx = 0, sy = 0;
+        q.forEach((p) => {
+          sx += p[0];
+          sy += p[1];
+        });
+        return [sx / q.length, sy / q.length];
+      }
+      return [cx / (3 * A2), cy / (3 * A2)];
+    };
+    const mk = (o, tipo) => {
+      const q = o.p.map(P);
+      let w = 1e9, e = -1e9;
+      q.forEach((p) => {
+        w = Math.min(w, p[0]);
+        e = Math.max(e, p[0]);
+      });
+      return Object.assign({}, o, { q, c: cen(q), larg: e - w, tipo });
+    };
+    return {
+      m,
+      P,
+      lat0,
+      lon0,
+      kx,
+      ky,
+      lim: m.limite ? m.limite.map(P) : null,
+      tal: m.talhoes.map((t) => mk(t, "talhao")),
+      exp: m.exps.map((e) => mk(e, "exp")),
+      pts: m.pts.map((p) => Object.assign({}, p, { c: P(p.c), tipo: "ponto" })),
+      box: [P([x0, y1]), P([x1, y0])]
+    };
+  }, dentro2 = function(pt, q) {
+    let o = false;
+    for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+      const a = q[i], b = q[j];
+      if (a[1] > pt[1] !== b[1] > pt[1] && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) o = !o;
+    }
+    return o;
+  }, rumo2 = function(dx, dy) {
+    const ang = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, R = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+    return { ang, txt: R[Math.round(ang / 45) % 8] };
+  }, pararGps2 = function() {
+    if (gpsId != null) {
+      try {
+        navigator.geolocation.clearWatch(gpsId);
+      } catch (e) {
+      }
+      gpsId = null;
+    }
+  }, mapa2 = function() {
+    const M = mapaAtual(), G = prepMapa2(M);
+    const st = MP && MP.G && MP.G.m === M ? MP : { G, s: 0, cx: 0, cy: 0, sel: null, alvo: null, eu: null, acc: null, head: null, seguir: false, erro: "" };
+    st.G = G;
+    MP = st;
+    $("#app").innerHTML = `<div class="entry">${top2("Mapa da fazenda", M.nome || "", true, '<button id="m-li">Lista</button>')}<div class="mapw" id="mapw"><canvas id="mc"></canvas>
+  <div class="mgps" id="mgps"></div>
+  <div class="mbt"><button id="m-in" aria-label="Aproximar">+</button><button id="m-out" aria-label="Afastar">−</button><button id="m-eu" aria-label="Minha posição">◎</button><button id="m-fit" aria-label="Ver fazenda inteira">▢</button></div>
+  <div class="mleg"><span><i class="lg1"></i>Experimento no app</span><span><i class="lg2"></i>Outros ensaios</span><span><i class="lg3"></i>Talhões</span></div></div><div id="msh"></div></div>`;
+    bindTop2(() => {
+      pararGps2();
+      MP.alvo = null;
+      go({ n: "home" });
+    });
+    const cv = $("#mc"), wr = $("#mapw"), ctx = cv.getContext("2d");
+    let W = 0, H = 0, dpr = 1, pend = false;
+    const tela = (p) => [(p[0] - st.cx) * st.s + W / 2, (p[1] - st.cy) * st.s + H / 2], mundo = (x, y) => [(x - W / 2) / st.s + st.cx, (y - H / 2) / st.s + st.cy];
+    const fit = (b, pad) => {
+      const w = b[1][0] - b[0][0] || 50, h = b[1][1] - b[0][1] || 50;
+      st.s = Math.min((W - pad * 2) / w, (H - pad * 2) / h);
+      st.cx = (b[0][0] + b[1][0]) / 2;
+      st.cy = (b[0][1] + b[1][1]) / 2;
+    };
+    const foco = (f) => {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      (f.q || [f.c]).forEach((p) => {
+        x0 = Math.min(x0, p[0]);
+        x1 = Math.max(x1, p[0]);
+        y0 = Math.min(y0, p[1]);
+        y1 = Math.max(y1, p[1]);
+      });
+      fit([[x0 - 25, y0 - 25], [x1 + 25, y1 + 25]], 40);
+    };
+    const escuro = matchMedia && matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.getAttribute("data-theme") !== "light";
+    const C = escuro ? { bg: "#0f1d14", fz: "#16281c", lim: "#8fd4a8", tf: "rgba(95,191,134,.10)", ts: "rgba(95,191,134,.55)", tx: "#cfe6d6", halo: "#0f1d14" } : { bg: "#e7ede4", fz: "#f7faf4", lim: "#14432a", tf: "rgba(46,125,79,.10)", ts: "rgba(46,125,79,.55)", tx: "#10231a", halo: "#ffffff" };
+    const path = (q) => {
+      ctx.beginPath();
+      q.forEach((p, i) => {
+        const t = tela(p);
+        i ? ctx.lineTo(t[0], t[1]) : ctx.moveTo(t[0], t[1]);
+      });
+      ctx.closePath();
+    };
+    const rot = (t, x, y, font, cor) => {
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = C.halo;
+      ctx.strokeText(t, x, y);
+      ctx.fillStyle = cor || C.tx;
+      ctx.fillText(t, x, y);
+    };
+    function desenha() {
+      pend = false;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, W, H);
+      if (G.lim) {
+        path(G.lim);
+        ctx.fillStyle = C.fz;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = C.lim;
+        ctx.stroke();
+      }
+      G.tal.forEach((t) => {
+        path(t.q);
+        ctx.fillStyle = st.sel === t ? "rgba(46,125,79,.35)" : C.tf;
+        ctx.fill();
+        ctx.lineWidth = st.sel === t ? 2.5 : 1;
+        ctx.strokeStyle = C.ts;
+        ctx.stroke();
+      });
+      G.exp.forEach((e) => {
+        const app = !!expDoMapa2(e.n);
+        path(e.q);
+        ctx.fillStyle = st.sel === e ? app ? "rgba(242,201,76,.65)" : "rgba(198,40,40,.4)" : app ? "rgba(242,201,76,.38)" : "rgba(198,40,40,.16)";
+        ctx.fill();
+        ctx.lineWidth = st.sel === e ? 3 : 1.6;
+        ctx.strokeStyle = app ? "#b07d00" : "#c62828";
+        ctx.stroke();
+      });
+      const ocup = [], cabe = (t, x, y, font) => {
+        ctx.font = font;
+        const w = ctx.measureText(t).width + 6, h = 15, r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+        if (r[2] < 0 || r[0] > W || r[3] < 0 || r[1] > H) return false;
+        if (ocup.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) return false;
+        ocup.push(r);
+        return true;
+      };
+      G.pts.forEach((p) => {
+        const t = tela(p.c);
+        ctx.beginPath();
+        ctx.arc(t[0], t[1], 3.5, 0, 7);
+        ctx.fillStyle = "#5b6e62";
+        ctx.fill();
+      });
+      G.exp.map((e) => ({ e, app: !!expDoMapa2(e.n) })).sort((a, b) => (b.e === st.sel) - (a.e === st.sel) || b.app - a.app || b.e.larg - a.e.larg).forEach((o) => {
+        const e = o.e, w = e.larg * st.s;
+        if (w < 46 && st.sel !== e) return;
+        const p = tela(e.c);
+        let n = e.n;
+        if (w < 110 && n.length > 14) n = n.slice(0, 13) + "…";
+        const f = "700 12px system-ui,sans-serif";
+        if (cabe(n, p[0], p[1], f)) rot(n, p[0], p[1], f);
+      });
+      if (st.s > 0.9) G.tal.forEach((t) => {
+        const p = tela(t.c), n = t.n.replace(/^talh[aã]o\s*/i, ""), f = "600 11px system-ui,sans-serif";
+        if (cabe(n, p[0], p[1], f)) rot(n, p[0], p[1], f, C.ts.replace(/[\d.]+\)$/, "1)"));
+      });
+      if (st.s > 1.3) G.pts.forEach((p) => {
+        const t = tela(p.c), f = "600 10px system-ui,sans-serif";
+        if (cabe(p.n, t[0], t[1] - 11, f)) rot(p.n, t[0], t[1] - 11, f);
+      });
+      if (st.eu) {
+        const t = tela(st.eu);
+        if (st.alvo) {
+          const a = tela(st.alvo.c);
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(t[0], t[1]);
+          ctx.lineTo(a[0], a[1]);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#1e88e5";
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (st.acc) {
+          ctx.beginPath();
+          ctx.arc(t[0], t[1], Math.max(8, st.acc * st.s), 0, 7);
+          ctx.fillStyle = "rgba(30,136,229,.15)";
+          ctx.fill();
+        }
+        if (st.head != null && isFinite(st.head)) {
+          ctx.save();
+          ctx.translate(t[0], t[1]);
+          ctx.rotate(st.head * Math.PI / 180);
+          ctx.beginPath();
+          ctx.moveTo(0, -19);
+          ctx.lineTo(7, -8);
+          ctx.lineTo(-7, -8);
+          ctx.closePath();
+          ctx.fillStyle = "#1e88e5";
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(t[0], t[1], 8, 0, 7);
+        ctx.fillStyle = "#1e88e5";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+      }
+      const alvoM = [10, 20, 50, 100, 200, 500, 1e3].find((v) => v * st.s >= 70) || 1e3, px = alvoM * st.s;
+      ctx.fillStyle = C.tx;
+      ctx.fillRect(12, H - 18, px, 3);
+      ctx.font = "600 11px system-ui,sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(alvoM >= 1e3 ? alvoM / 1e3 + " km" : alvoM + " m", 12, H - 28);
+      rot("N ↑", W - 26, H - 22, "800 13px system-ui,sans-serif");
+    }
+    const pedir = () => {
+      if (!pend) {
+        pend = true;
+        requestAnimationFrame(desenha);
+      }
+    };
+    st.redesenhar = pedir;
+    const tam = () => {
+      const r = wr.getBoundingClientRect();
+      W = r.width;
+      H = r.height;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      cv.style.width = W + "px";
+      cv.style.height = H + "px";
+      if (!st.s) fit(G.box, 24);
+      pedir();
+    };
+    tam();
+    window.onresize = () => {
+      if (view.n === "mapa") tam();
+    };
+    const zoom = (f, x, y) => {
+      const a = mundo(x, y);
+      st.s = Math.max(0.05, Math.min(40, st.s * f));
+      const b = mundo(x, y);
+      st.cx += a[0] - b[0];
+      st.cy += a[1] - b[1];
+      pedir();
+    };
+    const P = {};
+    let pin = null, mov = 0;
+    cv.addEventListener("pointerdown", (e) => {
+      cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+      P[e.pointerId] = [e.offsetX, e.offsetY];
+      mov = 0;
+      const k = Object.keys(P);
+      if (k.length === 2) {
+        const a = P[k[0]], b = P[k[1]];
+        pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) };
+      }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      const o = P[e.pointerId];
+      if (!o) return;
+      const k = Object.keys(P), n = [e.offsetX, e.offsetY];
+      if (k.length === 1) {
+        st.cx -= (n[0] - o[0]) / st.s;
+        st.cy -= (n[1] - o[1]) / st.s;
+        mov += Math.abs(n[0] - o[0]) + Math.abs(n[1] - o[1]);
+        st.seguir = false;
+        P[e.pointerId] = n;
+        pedir();
+      } else if (k.length === 2 && pin) {
+        P[e.pointerId] = n;
+        const a = P[k[0]], b = P[k[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pin.d > 0) zoom(d / pin.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        pin.d = d;
+        mov = 99;
+        st.seguir = false;
+      }
+    });
+    const solta = (e) => {
+      const tap = Object.keys(P).length === 1 && mov < 8;
+      delete P[e.pointerId];
+      if (Object.keys(P).length < 2) pin = null;
+      if (tap && e.type === "pointerup") toque(e.offsetX, e.offsetY);
+    };
+    cv.addEventListener("pointerup", solta);
+    cv.addEventListener("pointercancel", solta);
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.offsetX, e.offsetY);
+    }, { passive: false });
+    let ultTap = 0;
+    function toque(x, y) {
+      const agora = Date.now();
+      if (agora - ultTap < 300) {
+        zoom(2, x, y);
+        ultTap = 0;
+        return;
+      }
+      ultTap = agora;
+      const w = mundo(x, y);
+      let f = G.exp.filter((e) => dentro2(w, e.q)).sort((a, b) => a.larg - b.larg)[0] || G.tal.find((t) => dentro2(w, t.q)) || null;
+      if (!f) {
+        const pp = G.pts.map((p) => ({ p, d: Math.hypot((p.c[0] - w[0]) * st.s, (p.c[1] - w[1]) * st.s) })).filter((o) => o.d < 18).sort((a, b) => a.d - b.d)[0];
+        if (pp) f = pp.p;
+      }
+      st.sel = f;
+      ficha();
+      pedir();
+    }
+    $("#m-in").onclick = () => zoom(1.6, W / 2, H / 2);
+    $("#m-out").onclick = () => zoom(1 / 1.6, W / 2, H / 2);
+    $("#m-fit").onclick = () => {
+      fit(G.box, 24);
+      st.seguir = false;
+      pedir();
+    };
+    $("#m-eu").onclick = () => {
+      if (st.eu) {
+        st.cx = st.eu[0];
+        st.cy = st.eu[1];
+        if (st.s < 2.5) st.s = 2.5;
+        st.seguir = true;
+        pedir();
+      } else toast2(st.erro || "Aguardando o sinal do GPS…");
+    };
+    $("#m-li").onclick = () => listaMapa2(G, (f) => {
+      st.sel = f;
+      foco(f);
+      ficha();
+      pedir();
+    });
+    function onde() {
+      const el = $("#mgps");
+      if (!el) return;
+      if (st.erro && !st.eu) {
+        el.innerHTML = "<b>GPS:</b> " + esc(st.erro);
+        return;
+      }
+      if (!st.eu) {
+        el.textContent = "Procurando o sinal do GPS…";
+        return;
+      }
+      const ins = G.exp.filter((e) => dentro2(st.eu, e.q)).map((e) => e.n), t = G.tal.find((x) => dentro2(st.eu, x.q));
+      let txt2 = t || ins.length ? "Você está em: <b>" + esc([t && t.n].concat(ins).filter(Boolean).join(" · ")) + "</b>" : "";
+      if (!txt2) {
+        const lim2 = G.lim && dentro2(st.eu, G.lim);
+        let near = null, nd = 1e9;
+        G.tal.concat(G.exp).forEach((f) => {
+          const d = Math.hypot(f.c[0] - st.eu[0], f.c[1] - st.eu[1]);
+          if (d < nd) {
+            nd = d;
+            near = f;
+          }
+        });
+        txt2 = (lim2 ? "Dentro da fazenda" : "Fora da fazenda") + (near ? " · mais perto: <b>" + esc(near.n) + "</b> (" + fdist(nd) + ")" : "");
+      }
+      el.innerHTML = txt2 + ` <span class="mut">± ${Math.round(st.acc || 0)} m</span>`;
+    }
+    function ficha() {
+      const f = st.sel, el = $("#msh");
+      if (!el) return;
+      if (!f) {
+        el.innerHTML = "";
+        return;
+      }
+      const ex = f.tipo === "exp" ? expDoMapa2(f.n) : null;
+      let dist = "";
+      if (st.eu) {
+        const dx = f.c[0] - st.eu[0], dy = f.c[1] - st.eu[1], r = rumo2(dx, dy), dd = Math.hypot(dx, dy);
+        dist = f.q && dentro2(st.eu, f.q) ? "<b>Você está aqui dentro</b>" : `<span class="seta" style="transform:rotate(${Math.round(r.ang)}deg)">↑</span> <b>${fdist(dd)}</b> para ${r.txt}`;
+      }
+      const area = f.q ? Math.abs(f.q.reduce((s, p, i) => {
+        const q = f.q[(i + 1) % f.q.length];
+        return s + p[0] * q[1] - q[0] * p[1];
+      }, 0) / 2) : 0;
+      el.innerHTML = `<div class="msheet"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 2px;font-size:18px">${esc(f.n)}</h3>
+   <p style="margin:0;font-size:14px;color:var(--mute);white-space:pre-line">${esc(f.d || (f.tipo === "exp" ? "Área de ensaio" : ""))}${f.tipo === "exp" && area ? "\nÁrea aprox.: " + (area / 1e4).toFixed(2).replace(".", ",") + " ha" : ""}</p>
+   ${dist ? `<p style="margin:6px 0 0;font-size:15px">${dist}</p>` : ""}</div><button class="ghost" id="ms-x" style="flex:none" aria-label="Fechar">✕</button></div>
+   <div class="grid2" style="margin-top:8px">${ex ? `<button class="pri" id="ms-ex">Abrir experimento</button>` : ""}<button id="ms-ir">${st.alvo === f ? "Parar de guiar" : "Ir até aqui"}</button></div></div>`;
+      $("#ms-x").onclick = () => {
+        st.sel = null;
+        ficha();
+        pedir();
+      };
+      $("#ms-ir").onclick = () => {
+        if (st.alvo === f) {
+          st.alvo = null;
+        } else {
+          st.alvo = f;
+          if (!st.eu) toast2("O caminho aparece quando o GPS pegar sinal");
+        }
+        ficha();
+        pedir();
+      };
+      const be = $("#ms-ex");
+      if (be) be.onclick = () => {
+        pararGps2();
+        go({ n: "exp", ex: ex.id });
+      };
+    }
+    st.atualizar = () => {
+      onde();
+      if (st.sel) ficha();
+    };
+    if (view.foco) {
+      const f = G.exp.find((e) => e.n === view.foco);
+      if (f) {
+        st.sel = f;
+        foco(f);
+      }
+      view.foco = null;
+    }
+    onde();
+    ficha();
+    pedir();
+    if (gpsId == null) {
+      if (!("geolocation" in navigator)) {
+        st.erro = "este aparelho não oferece localização";
+        onde();
+      } else try {
+        gpsId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const c = pos.coords;
+            st.eu = G.P([c.longitude, c.latitude]);
+            st.acc = c.accuracy;
+            st.head = c.heading != null && c.speed > 0.5 ? c.heading : null;
+            st.erro = "";
+            if (st.seguir) {
+              st.cx = st.eu[0];
+              st.cy = st.eu[1];
+            }
+            if (MP && MP.redesenhar) {
+              MP.redesenhar();
+              MP.atualizar();
+            }
+          },
+          (err) => {
+            st.erro = err.code === 1 ? "permita o acesso à localização para este app nas configurações do celular" : err.code === 3 ? "sem sinal ainda (vá para céu aberto)" : "não foi possível obter a posição";
+            if (MP && MP.atualizar) MP.atualizar();
+          },
+          { enableHighAccuracy: true, maximumAge: 3e3, timeout: 3e4 }
+        );
+      } catch (e) {
+        st.erro = "localização indisponível";
+        onde();
+      }
+    }
+  }, listaMapa2 = function(G, escolher) {
+    const it = G.exp.map((e) => ({ f: e, app: !!expDoMapa2(e.n) })).sort((a, b) => b.app - a.app || a.f.n.localeCompare(b.f.n)).concat(G.tal.map((t) => ({ f: t, app: false })));
+    const d = modal2(`<h3>Procurar no mapa</h3><input id="q" placeholder="Nome do experimento ou talhão" autocomplete="off"><div class="list" id="ql" style="margin-top:8px"></div>
+  <div class="grid2" style="margin-top:12px"><button id="mk">Trocar mapa (.kml/.kmz)</button>${S.mapa ? '<button id="mo">Voltar ao mapa original</button>' : ""}<button class="ghost" id="c">Fechar</button></div>`);
+    const desenha = () => {
+      const q = norm(d.querySelector("#q").value);
+      d.querySelector("#ql").innerHTML = it.filter((x) => !q || norm(x.f.n).indexOf(q) >= 0).slice(0, 80).map((x, i) => `<div class="it" data-i="${it.indexOf(x)}" style="cursor:pointer"><div><b>${esc(x.f.n)}</b><span>${x.f.tipo === "talhao" ? esc((x.f.d || "").split("\n")[1] || "Talhão") : x.app ? "Experimento no app" : "Área de ensaio"}</span></div>${x.app ? '<span class="tag warn">no app</span>' : ""}</div>`).join("") || "<p>Nada encontrado.</p>";
+      d.querySelectorAll("[data-i]").forEach((e) => e.onclick = () => {
+        fechar2();
+        escolher(it[+e.dataset.i].f);
+      });
+    };
+    d.querySelector("#q").oninput = desenha;
+    desenha();
+    d.querySelector("#c").onclick = fechar2;
+    d.querySelector("#mk").onclick = async () => {
+      if (await locked()) return;
+      const fs = await escolherArquivos2(".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz", false);
+      if (!fs.length) return;
+      try {
+        const buf2 = await lerBuffer(fs[0]);
+        let t;
+        if (/\.kmz$/i.test(fs[0].name)) {
+          const z = unzip2(buf2), k = Object.keys(z).find((n) => /\.kml$/i.test(n));
+          if (!k) throw new Error("KMZ sem arquivo .kml");
+          t = new TextDecoder().decode(z[k].get());
+        } else t = new TextDecoder().decode(new Uint8Array(buf2));
+        const m = kmlParaMapa2(t);
+        S.mapa = m;
+        save2();
+        fechar2();
+        MP = null;
+        toast2(`Mapa carregado: ${m.talhoes.length} talhões, ${m.exps.length} áreas de ensaio`);
+        render2();
+      } catch (e) {
+        toast2("Não foi possível ler o mapa: " + e.message);
+      }
+    };
+    const mo = d.querySelector("#mo");
+    if (mo) mo.onclick = async () => {
+      if (await locked()) return;
+      S.mapa = null;
+      save2();
+      fechar2();
+      MP = null;
+      render2();
+    };
   }, modal2 = function(html, mount) {
     const b = document.createElement("div");
     b.className = "mb";
@@ -1601,7 +2184,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       } else await pedirSenha2();
     };
   }, render2 = function() {
-    const f = { home: home2, exp: exp2, aval: aval2, entry: entry2, results: results2, modelos: modelos2 }[view.n];
+    if (view.n !== "mapa") pararGps2();
+    const f = { home: home2, exp: exp2, aval: aval2, entry: entry2, results: results2, modelos: modelos2, mapa: mapa2 }[view.n];
     f();
   }, home2 = function() {
     const L = S.experimentos;
@@ -1613,13 +2197,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   <div class="row"><div><h2>${esc(ex.nome)}${ex.safra ? ' <span class="tag">' + esc(ex.safra) + "</span>" : ""}</h2>
   <p>${ex.nTrat} tratamentos × ${ex.blocos.length} blocos · ${n} ${n === 1 ? "avaliação" : "avaliações"}${ab ? " · " + ab + " em andamento" : ""}</p></div>${IC.next}</div></div>`;
     }).join("") : '<div class="empty">Nenhum experimento cadastrado.</div>'}
- <div class="grid2" style="margin-top:16px"><button id="novo">+ Novo experimento</button><button id="mods">Modelos de avaliação</button>
+ <button class="pri" id="mapa" style="width:100%;min-height:52px;margin-top:6px">Mapa da fazenda (GPS)</button>
+ <div class="grid2" style="margin-top:12px"><button id="novo">+ Novo experimento</button><button id="mods">Modelos de avaliação</button>
  <button id="imp">Importar (backup / experimento)</button><button id="bk">Backup completo</button></div>
  <div class="card" style="margin-top:16px"><div class="row"><div><h2>Equipe</h2><p id="synct">${esc(textoSync2())}</p></div></div>
  <div class="grid2" style="margin-top:8px">${S.sync.url ? '<button class="pri" id="sy">Sincronizar agora</button>' : ""}<button id="cfgs">${S.sync.url ? "Configurar" : "Ligar sincronização"}</button></div></div>
  <button class="pri" id="inst" style="width:100%;margin-top:8px">Instalar no celular / compartilhar com a equipe</button>
  <button class="ghost" id="cfg" style="width:100%;margin-top:8px">Alterar senha</button>
- <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 7</b> · 04/12/2026</p>
+ <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 8</b> · 14/12/2026</p>
  <input type="file" id="fimp" accept=".json,application/json" hidden></div>`;
     bindTop2();
     document.querySelectorAll("[data-ex]").forEach((c) => c.onclick = () => go({ n: "exp", ex: c.dataset.ex }));
@@ -1630,6 +2215,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       else if (r === 1) formExp2(null);
     };
     $("#mods").onclick = () => go({ n: "modelos" });
+    $("#mapa").onclick = () => go({ n: "mapa" });
     const sy = $("#sy");
     if (sy) sy.onclick = () => sincronizar(true);
     $("#cfgs").onclick = async () => {
@@ -1851,7 +2437,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
  <button id="xl" style="width:100%;margin-bottom:8px">Gerar planilha do experimento (.xlsx)</button>
  <div class="card"><h2>Estrutura</h2><p>${ex.nTrat} tratamentos · blocos ${ex.blocos.join(", ")} · ${ex.plantasHa} plantas/ha · caminhamento ${ex.ordem === "bloco" ? "por bloco" : "por tratamento"}</p>
  ${ex.tratNomes && ex.tratNomes.some((x) => x) ? `<p>${ex.tratNomes.map((n, i) => n ? `T${i + 1}: ${esc(n)}` : "").filter(Boolean).join(" · ")}</p>` : ""}${ex.obs ? `<p>${esc(ex.obs)}</p>` : ""}
- <div class="grid2" style="margin-top:10px"><button id="ed">Editar</button><button id="dup">Duplicar</button><button id="fzi">Importar ficha azul (.xlsx)</button><button id="sh">Enviar p/ outro celular</button><button class="dang" id="del">Excluir</button></div></div></div>`;
+ <div class="grid2" style="margin-top:10px"><button id="ed">Editar</button><button id="dup">Duplicar</button>${areaDoExp2(ex) ? '<button class="pri" id="vmap">Ver no mapa</button>' : ""}<button id="fzi">Importar ficha azul (.xlsx)</button><button id="sh">Enviar p/ outro celular</button><button class="dang" id="del">Excluir</button></div></div></div>`;
     bindTop2(() => go({ n: "home" }));
     bindFicha2(ex);
     document.querySelectorAll("[data-av]").forEach((c) => c.onclick = () => go({ n: "aval", ex: ex.id, av: c.dataset.av }));
@@ -1861,6 +2447,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (await locked()) return;
       formExp2(ex);
     };
+    const vm = $("#vmap");
+    if (vm) vm.onclick = () => go({ n: "mapa", foco: areaDoExp2(ex).n });
     $("#fzi").onclick = async () => {
       if (await locked()) return;
       importarFichaPara(ex);
@@ -2278,7 +2866,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     };
     setTimeout(draw);
   };
-  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, hbuild = hbuild2, inflateRaw = inflateRaw2, unzip = unzip2, lerXlsx = lerXlsx2, dataSerial = dataSerial2, chaveParcela = chaveParcela2, detectarFicha = detectarFicha2, estrutura = estrutura2, codigoDe = codigoDe2, varDeRotulo = varDeRotulo2, codigoColuna = codigoColuna2, rotuloDaAba = rotuloDaAba2, unicoCodigo = unicoCodigo2, detectarAval = detectarAval2, assinatura = assinatura2, modeloPara = modeloPara2, escolherArquivos = escolherArquivos2, nomeDoArquivo = nomeDoArquivo2, fichaDe = fichaDe2, tratDaFicha = tratDaFicha2, linhasOrd = linhasOrd2, novaFicha = novaFicha2, dataDe = dataDe2, statusLinha = statusLinha2, sugerirModelos = sugerirModelos2, fichaHtml = fichaHtml2, bindFicha = bindFicha2, editarCabecalho = editarCabecalho2, editarLinha = editarLinha2, concluirLinhaSePronta = concluirLinhaSePronta2, criarAval = criarAval2, novaAval = novaAval2, novaAvalDeLinha = novaAvalDeLinha2, novaAvalManual = novaAvalManual2, sheetFicha = sheetFicha2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, mesclarFicha = mesclarFicha2, importar = importar2, formExp = formExp2, exp = exp2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
+  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, hbuild = hbuild2, inflateRaw = inflateRaw2, unzip = unzip2, lerXlsx = lerXlsx2, dataSerial = dataSerial2, chaveParcela = chaveParcela2, detectarFicha = detectarFicha2, estrutura = estrutura2, codigoDe = codigoDe2, varDeRotulo = varDeRotulo2, codigoColuna = codigoColuna2, rotuloDaAba = rotuloDaAba2, unicoCodigo = unicoCodigo2, detectarAval = detectarAval2, assinatura = assinatura2, modeloPara = modeloPara2, escolherArquivos = escolherArquivos2, nomeDoArquivo = nomeDoArquivo2, fichaDe = fichaDe2, tratDaFicha = tratDaFicha2, linhasOrd = linhasOrd2, novaFicha = novaFicha2, dataDe = dataDe2, statusLinha = statusLinha2, sugerirModelos = sugerirModelos2, fichaHtml = fichaHtml2, bindFicha = bindFicha2, editarCabecalho = editarCabecalho2, editarLinha = editarLinha2, concluirLinhaSePronta = concluirLinhaSePronta2, criarAval = criarAval2, novaAval = novaAval2, novaAvalDeLinha = novaAvalDeLinha2, novaAvalManual = novaAvalManual2, sheetFicha = sheetFicha2, kmlParaMapa = kmlParaMapa2, expDoMapa = expDoMapa2, areaDoExp = areaDoExp2, prepMapa = prepMapa2, dentro = dentro2, rumo = rumo2, pararGps = pararGps2, mapa = mapa2, listaMapa = listaMapa2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, mesclarFicha = mesclarFicha2, importar = importar2, formExp = formExp2, exp = exp2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
@@ -2631,14 +3219,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     let nB = tf ? tf.nBl : Math.max.apply(null, r.avals.map((a) => a.blocos.length).concat([0])) || 4;
     const plha = fz && parseInt(String(fz.plha).replace(/\D/g, "")) || (r.avals.find((a) => a.plha) || {}).plha || 4762;
     const nome = r.avals.length ? nomeDoArquivo2(r.avals[0].arquivo) : [fz.t1, fz.t2].filter(Boolean).join(" ");
-    const novos = [], mapa = r.avals.map((a) => Object.assign({ a }, modeloPara2(a, novos)));
+    const novos = [], mapa3 = r.avals.map((a) => Object.assign({ a }, modeloPara2(a, novos)));
     const fichaAval = fz && fz.linhas.some((l) => /avalia/i.test(l.tipo));
     const d = modal2(`<h3>Importar experimento</h3><p style="font-size:14px;color:var(--mute)">Confira o que foi reconhecido. Os valores já anotados nas planilhas não são copiados, só a estrutura.</p>
   <label>Nome do experimento</label><input id="i-n" value="${esc(nome)}">
   <div class="grid2"><div><label>Nº de tratamentos</label><input id="i-t" type="number" inputmode="numeric" value="${nT}"></div><div><label>Nº de blocos</label><input id="i-b" type="number" inputmode="numeric" value="${nB}"></div>
   <div><label>Plantas por hectare</label><input id="i-h" type="number" inputmode="numeric" value="${plha}"></div><div><label>Safra</label><input id="i-s" placeholder="ex.: 26/27"></div></div>
   <div class="card" style="margin-top:12px"><h2>Ficha azul</h2><p>${fz ? `${fz.linhas.length} linhas · ${esc([fz.t1, fz.t2].filter(Boolean).join(" / "))}${fz.local ? " · " + esc(fz.local) : ""}` : "Não encontrada nos arquivos. Dá para montar ou importar depois."}</p></div>
-  <div class="card"><h2>Avaliações encontradas</h2>${mapa.length ? `<div class="list">${mapa.map((x) => `<div class="it"><div><b>${esc(x.a.aba)}</b><span>${x.m ? (x.novo ? "Modelo novo: " : "Modelo: ") + esc(x.m.nome) : "sem modelo"}</span></div>${x.novo ? '<span class="tag warn">novo</span>' : ""}</div>`).join("")}</div>
+  <div class="card"><h2>Avaliações encontradas</h2>${mapa3.length ? `<div class="list">${mapa3.map((x) => `<div class="it"><div><b>${esc(x.a.aba)}</b><span>${x.m ? (x.novo ? "Modelo novo: " : "Modelo: ") + esc(x.m.nome) : "sem modelo"}</span></div>${x.novo ? '<span class="tag warn">novo</span>' : ""}</div>`).join("")}</div>
    <label class="chk"><input type="checkbox" id="i-c"${fichaAval ? "" : " checked"}> Criar já essas avaliações (vazias) no experimento</label>` : "<p>Nenhuma.</p>"}</div>
   ${r.erros.length ? `<p style="font-size:13px;color:var(--red)">${esc(r.erros.join(" · "))}</p>` : ""}
   <div class="row" style="margin-top:12px"><button class="ghost" id="c">Cancelar</button><button class="pri" id="o">Criar experimento</button></div>`);
@@ -2657,7 +3245,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       for (const m of novos) S.modelos.push(m);
       const cria = d.querySelector("#i-c");
       if (cria && cria.checked) {
-        for (const x of mapa) if (x.m) criarAval2(ex, x.m, today(), null, x.a.aba, x.m.modo === "plantas" && x.a.spec ? x.a.spec.nPlantas : null);
+        for (const x of mapa3) if (x.m) criarAval2(ex, x.m, today(), null, x.a.aba, x.m.modo === "plantas" && x.a.spec ? x.a.spec.nPlantas : null);
       }
       S.experimentos.push(ex);
       save2();
@@ -2716,6 +3304,14 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     ["junho/julho", "", "Pós colheita", "Rendimento (peso coco/beneficiado) + peneira 16 + BEBIDA", "", 0],
     ["30/10/2027", "", "5ª Aplicação", "Aplicação dos tratamentos (T4, 5) pós-florada", "", 0]
   ];
+  const MAPA_PADRAO = (
+    /*MAPA*/
+    { "nome": "Fazenda experimental de Franca - PROCAFE", "limite": [[-47.400799, -20.466923], [-47.400626, -20.467054], [-47.400568, -20.466929], [-47.400425, -20.466664], [-47.400321, -20.466457], [-47.400178, -20.466166], [-47.40009, -20.465963], [-47.399982, -20.465647], [-47.399993, -20.465522], [-47.399979, -20.465361], [-47.399982, -20.465238], [-47.399978, -20.464951], [-47.399977, -20.464728], [-47.399984, -20.464534], [-47.399994, -20.464401], [-47.400068, -20.46423], [-47.400135, -20.464048], [-47.400236, -20.463816], [-47.400324, -20.463685], [-47.400394, -20.463575], [-47.400669, -20.463482], [-47.401026, -20.463379], [-47.401599, -20.463214], [-47.401831, -20.463187], [-47.402129, -20.46309], [-47.40242, -20.463032], [-47.402568, -20.46299], [-47.40272, -20.462934], [-47.402949, -20.462874], [-47.403143, -20.462815], [-47.403316, -20.46275], [-47.403556, -20.462716], [-47.403609, -20.462797], [-47.40367, -20.46295], [-47.403732, -20.463065], [-47.403755, -20.4632], [-47.403867, -20.463399], [-47.40402, -20.463776], [-47.404243, -20.464273], [-47.404385, -20.464524], [-47.404372, -20.464605], [-47.404334, -20.464661], [-47.404322, -20.464762], [-47.404368, -20.464885], [-47.404412, -20.464972], [-47.404458, -20.465136], [-47.404486, -20.465237], [-47.404513, -20.465396], [-47.404532, -20.465528], [-47.404524, -20.465649], [-47.404533, -20.465795], [-47.404533, -20.465972], [-47.404534, -20.466083], [-47.404552, -20.466235], [-47.404594, -20.466359], [-47.404636, -20.466503], [-47.40463, -20.466602], [-47.404427, -20.466787], [-47.404356, -20.466845], [-47.404324, -20.466911], [-47.404284, -20.467008], [-47.404266, -20.467096], [-47.40427, -20.4672], [-47.404182, -20.467283], [-47.404314, -20.467557], [-47.404404, -20.46775], [-47.404473, -20.467901], [-47.404535, -20.468071], [-47.404556, -20.468184], [-47.404593, -20.468404], [-47.404667, -20.468531], [-47.404761, -20.468778], [-47.404795, -20.46894], [-47.404944, -20.469163], [-47.405121, -20.469453], [-47.405246, -20.46974], [-47.40533, -20.469801], [-47.405382, -20.469841], [-47.405393, -20.469896], [-47.405377, -20.469976], [-47.405342, -20.47005], [-47.405292, -20.470126], [-47.405253, -20.470193], [-47.405293, -20.470182], [-47.405429, -20.470177], [-47.405531, -20.470157], [-47.405676, -20.470147], [-47.405735, -20.470302], [-47.405905, -20.470197], [-47.406111, -20.470006], [-47.406196, -20.469782], [-47.406229, -20.469451], [-47.40617, -20.469175], [-47.406123, -20.468887], [-47.406106, -20.468606], [-47.406151, -20.468365], [-47.406265, -20.468339], [-47.406416, -20.468368], [-47.406592, -20.468421], [-47.406751, -20.468488], [-47.406948, -20.468512], [-47.40716, -20.468574], [-47.407263, -20.468572], [-47.407342, -20.468547], [-47.407512, -20.468578], [-47.407754, -20.468591], [-47.407865, -20.468619], [-47.407988, -20.468626], [-47.408105, -20.468614], [-47.408207, -20.468637], [-47.408387, -20.468758], [-47.408633, -20.468953], [-47.408777, -20.469043], [-47.409019, -20.469196], [-47.408602, -20.469763], [-47.408324, -20.470161], [-47.408015, -20.470611], [-47.407911, -20.470625], [-47.407819, -20.470619], [-47.4077, -20.470589], [-47.40755, -20.470566], [-47.407534, -20.470703], [-47.407533, -20.470873], [-47.407545, -20.47105], [-47.407571, -20.471183], [-47.407686, -20.471248], [-47.407858, -20.471336], [-47.407984, -20.471337], [-47.408093, -20.47131], [-47.408179, -20.471322], [-47.40826, -20.471467], [-47.408282, -20.471335], [-47.408341, -20.471187], [-47.408818, -20.471584], [-47.408739, -20.471709], [-47.408743, -20.471744], [-47.408834, -20.47179], [-47.408992, -20.471889], [-47.409101, -20.472016], [-47.408926, -20.472189], [-47.409033, -20.47237], [-47.409124, -20.472521], [-47.409197, -20.472611], [-47.408804, -20.473139], [-47.408033, -20.4742], [-47.40755, -20.474859], [-47.407497, -20.474805], [-47.407364, -20.474679], [-47.407041, -20.47438], [-47.406672, -20.474041], [-47.406228, -20.473653], [-47.406277, -20.47347], [-47.406378, -20.473286], [-47.406704, -20.473035], [-47.407, -20.472886], [-47.406998, -20.472602], [-47.406993, -20.47233], [-47.406976, -20.472179], [-47.406982, -20.471855], [-47.407035, -20.471673], [-47.406975, -20.471666], [-47.406906, -20.471782], [-47.406834, -20.471868], [-47.406731, -20.471922], [-47.406619, -20.471839], [-47.406348, -20.471616], [-47.406114, -20.471412], [-47.405978, -20.471314], [-47.405792, -20.471297], [-47.405548, -20.4712], [-47.405425, -20.471125], [-47.405285, -20.471032], [-47.405128, -20.470878], [-47.40492, -20.47075], [-47.40462, -20.470626], [-47.404771, -20.470447], [-47.403997, -20.469999], [-47.403711, -20.469799], [-47.403393, -20.469477], [-47.403188, -20.469223], [-47.402908, -20.468737], [-47.402655, -20.468177], [-47.402376, -20.467698], [-47.402634, -20.467524], [-47.40274, -20.467379], [-47.402692, -20.467253], [-47.401998, -20.466068], [-47.40101, -20.466762], [-47.400884, -20.466494], [-47.400671, -20.465991], [-47.400463, -20.466139], [-47.400707, -20.466741], [-47.400799, -20.466923]], "talhoes": [{ "n": "Talhão 1", "d": "Área (mapa): 0.12 ha\nPlantio: 2007 - Catuai vermelho 99\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.408867, -20.471568], [-47.40878, -20.471719], [-47.408363, -20.471441], [-47.408317, -20.471396], [-47.408304, -20.471362], [-47.408356, -20.471235], [-47.408867, -20.471568]] }, { "n": "Talhão 2", "d": "Área (mapa): 0.18 ha\nPlantio: 2008 - catuai amarelo 62\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.409075, -20.472043], [-47.408926, -20.472218], [-47.408982, -20.472362], [-47.409062, -20.472514], [-47.40912, -20.472601], [-47.409179, -20.472673], [-47.409119, -20.472754], [-47.409069, -20.472702], [-47.409019, -20.472626], [-47.408901, -20.472409], [-47.408812, -20.472215], [-47.408773, -20.472094], [-47.408755, -20.471948], [-47.408756, -20.471795], [-47.40876, -20.471749], [-47.409069, -20.471956], [-47.409075, -20.472043]] }, { "n": "Talhão 3", "d": "Área (mapa): 0.30 ha\nPlantio: 2008 - Catuai amarelo 62\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.408478, -20.472258], [-47.408452, -20.472148], [-47.408406, -20.472106], [-47.408322, -20.471939], [-47.408275, -20.471833], [-47.408249, -20.471753], [-47.408271, -20.471596], [-47.408326, -20.471453], [-47.408731, -20.471719], [-47.408734, -20.471953], [-47.408745, -20.472075], [-47.408762, -20.472159], [-47.408478, -20.472258]] }, { "n": "Talhão 4", "d": "Área (mapa): 0.31 ha\nPlantio: 2008 - Catuai amarelo 62\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.408788, -20.472227], [-47.408877, -20.472421], [-47.408999, -20.472657], [-47.409083, -20.472805], [-47.408883, -20.473075], [-47.408834, -20.473099], [-47.408809, -20.473076], [-47.408743, -20.472997], [-47.408712, -20.472852], [-47.40867, -20.472757], [-47.40869, -20.472741], [-47.408605, -20.47257], [-47.408487, -20.472285], [-47.408767, -20.472186], [-47.408788, -20.472227]] }, { "n": "Talhão 5 A", "d": "Área (mapa): 0.23 ha\nPlantio: 2009 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.408018, -20.471343], [-47.408218, -20.47134], [-47.40827, -20.471534], [-47.40822, -20.471707], [-47.408248, -20.471891], [-47.408281, -20.471932], [-47.40844, -20.472202], [-47.408462, -20.47227], [-47.408162, -20.472424], [-47.408135, -20.472011], [-47.40812, -20.471816], [-47.408058, -20.471495], [-47.408018, -20.471343]] }, { "n": "Talhão 5 B", "d": "Área (mapa): 0.31 ha\nPlantio: 2009 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.408162, -20.472424], [-47.407992, -20.47251], [-47.407943, -20.472503], [-47.407924, -20.472362], [-47.407905, -20.472144], [-47.407893, -20.471903], [-47.407839, -20.471598], [-47.407782, -20.471361], [-47.407831, -20.471342], [-47.407892, -20.471341], [-47.407978, -20.471351], [-47.407982, -20.471347], [-47.408018, -20.471343], [-47.408058, -20.471495], [-47.40812, -20.471816], [-47.408135, -20.472011], [-47.408162, -20.472424]] }, { "n": "Talhão 6 A", "d": "Área (mapa): 0.35 ha\nPlantio: 2016 - Catuai Vermelho 99\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.408748, -20.473089], [-47.408781, -20.473077], [-47.408815, -20.473157], [-47.408547, -20.473501], [-47.408433, -20.473051], [-47.408247, -20.472396], [-47.408418, -20.472313], [-47.408474, -20.472293], [-47.408508, -20.472369], [-47.408621, -20.472758], [-47.408653, -20.472749], [-47.408748, -20.473089]] }, { "n": "Talhão 6 B", "d": "Área (mapa): 0.67 ha\nPlantio: 2018 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.408203, -20.473965], [-47.407842, -20.472585], [-47.407984, -20.472537], [-47.408247, -20.472396], [-47.408433, -20.473051], [-47.408547, -20.473501], [-47.408203, -20.473965]] }, { "n": "Talhão 7", "d": "Área (mapa): 0.30 ha\nPlantio: 2006 - Varias\nEspacamento: 3,8 x 0,7 - 3759,4 pl/ha", "p": [[-47.409009, -20.469202], [-47.408662, -20.469696], [-47.40829, -20.469457], [-47.408662, -20.46897], [-47.409009, -20.469202]] }, { "n": "Talhão 8", "d": "Área (mapa): 0.28 ha\nPlantio: 2006 - Varias\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.407935, -20.469213], [-47.408308, -20.468741], [-47.408641, -20.468935], [-47.408261, -20.46943], [-47.407935, -20.469213]] }, { "n": "Talhão 9", "d": "Área (mapa): 0.37 ha\nPlantio: 2006 - Bourbon\nEspacamento: 3,8 x 0,7 - 3759,4 pl/ha", "p": [[-47.408621, -20.469693], [-47.408506, -20.46989], [-47.408282, -20.470211], [-47.407999, -20.470612], [-47.407974, -20.470613], [-47.407964, -20.470502], [-47.407958, -20.470364], [-47.407964, -20.470269], [-47.407987, -20.470161], [-47.408006, -20.470084], [-47.408196, -20.469657], [-47.408283, -20.46948], [-47.408621, -20.469693]] }, { "n": "Talhão 10", "d": "Área (mapa): 0.40 ha\nPlantio: 2006 - Varias\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.407667, -20.470583], [-47.407656, -20.470388], [-47.407662, -20.470254], [-47.407676, -20.470131], [-47.407711, -20.470004], [-47.4079, -20.469554], [-47.407975, -20.4694], [-47.408027, -20.469315], [-47.408246, -20.469457], [-47.408162, -20.469623], [-47.408041, -20.469916], [-47.407962, -20.470093], [-47.407935, -20.470208], [-47.407921, -20.470372], [-47.407931, -20.470487], [-47.407945, -20.470613], [-47.407749, -20.470612], [-47.407667, -20.470583]] }, { "n": "Talhão 11", "d": "Área (mapa): 0.14 ha\nPlantio: 2006 - Bourbon\nEspacamento: 3,8 x 0,7 - 3759,4 pl/ha", "p": [[-47.407667, -20.470583], [-47.407634, -20.470572], [-47.407628, -20.470411], [-47.407629, -20.470258], [-47.407644, -20.470135], [-47.407667, -20.470047], [-47.407687, -20.470001], [-47.407654, -20.469978], [-47.407708, -20.469832], [-47.40768, -20.469825], [-47.407727, -20.469706], [-47.407694, -20.469691], [-47.407745, -20.469579], [-47.40772, -20.46956], [-47.40776, -20.469464], [-47.407739, -20.469449], [-47.407802, -20.469326], [-47.40787, -20.469214], [-47.408027, -20.469315], [-47.407975, -20.4694], [-47.4079, -20.469554], [-47.407711, -20.470004], [-47.407676, -20.470131], [-47.407662, -20.470254], [-47.407656, -20.470388], [-47.407667, -20.470583]] }, { "n": "Talhão 12", "d": "Área (mapa): 0.61 ha\nPlantio: 2016 - Catuai Vermelho 99 + Variedades IAC\nEspacamento: 3,5 x 0,5 - 5214,3 pl/ha", "p": [[-47.407739, -20.473826], [-47.407473, -20.472709], [-47.407818, -20.472593], [-47.408175, -20.474003], [-47.408095, -20.474104], [-47.408042, -20.474112], [-47.407739, -20.473826]] }, { "n": "Talhão 13", "d": "Área (mapa): 0.35 ha\nPlantio: 2016 - Catuai Amarelo 62\nEspacamento: 3,2 x 0,6 - 5208,3 pl/ha", "p": [[-47.405166, -20.47043], [-47.405667, -20.47032], [-47.405708, -20.470338], [-47.405749, -20.470384], [-47.405791, -20.47046], [-47.405829, -20.47052], [-47.405887, -20.470554], [-47.406014, -20.470602], [-47.406129, -20.47065], [-47.405959, -20.470737], [-47.405789, -20.4708], [-47.405585, -20.470845], [-47.40554, -20.470827], [-47.40547, -20.470793], [-47.405305, -20.4707], [-47.405186, -20.47064], [-47.405149, -20.47061], [-47.405127, -20.470549], [-47.405135, -20.470503], [-47.405166, -20.47043]] }, { "n": "Talhão 14", "d": "Área (mapa): 0.29 ha\nPlantio: 2016 - Catuai Amarelo 62\nEspacamento: 3,2 x 0,6 - 5208,3 pl/ha", "p": [[-47.406083, -20.470058], [-47.406489, -20.470159], [-47.406438, -20.470275], [-47.406386, -20.470375], [-47.40633, -20.470456], [-47.406262, -20.47053], [-47.406161, -20.470623], [-47.406054, -20.470578], [-47.405948, -20.470542], [-47.405865, -20.470493], [-47.405811, -20.470429], [-47.40579, -20.470368], [-47.405732, -20.470323], [-47.405829, -20.47026], [-47.40591, -20.470198], [-47.405934, -20.470209], [-47.406019, -20.470116], [-47.406083, -20.470058]] }, { "n": "Talhão 15", "d": "Área (mapa): 0.09 ha\nPlantio: 2013 - Varias\nEspacamento: 3,5 x 1,0 - 2857,1 pl/ha", "p": [[-47.407739, -20.473826], [-47.407487, -20.473588], [-47.407465, -20.473497], [-47.407547, -20.473274], [-47.40753, -20.473213], [-47.407566, -20.473205], [-47.407531, -20.473064], [-47.407556, -20.473056], [-47.407739, -20.473826]] }, { "n": "Talhão 16", "d": "Área (mapa): 0.28 ha\nPlantio: 2013 - Mundo Novo 379,19\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.407441, -20.47352], [-47.407121, -20.473169], [-47.407094, -20.473039], [-47.407074, -20.473039], [-47.407022, -20.472845], [-47.407452, -20.47272], [-47.407506, -20.473014], [-47.40752, -20.47311], [-47.407521, -20.473194], [-47.407441, -20.47352]] }, { "n": "Talhão 17", "d": "Área (mapa): 0.34 ha\nPlantio: 2013 - Varias\nEspacamento: 3,5 x 1,0 - 2857,1 pl/ha", "p": [[-47.407347, -20.471226], [-47.4074, -20.471214], [-47.407461, -20.471209], [-47.407494, -20.471209], [-47.407551, -20.471212], [-47.407674, -20.471244], [-47.407707, -20.471286], [-47.407795, -20.471449], [-47.407845, -20.471735], [-47.407864, -20.471892], [-47.407831, -20.471904], [-47.407888, -20.472156], [-47.407898, -20.47224], [-47.407904, -20.472381], [-47.407923, -20.472519], [-47.407829, -20.472554], [-47.407608, -20.471758], [-47.407532, -20.471564], [-47.407347, -20.471226]] }, { "n": "Talhão 18", "d": "Área (mapa): 0.32 ha\nPlantio: 2013 - Varias\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.407177, -20.471316], [-47.407213, -20.471274], [-47.407294, -20.471238], [-47.407347, -20.471226], [-47.407532, -20.471564], [-47.407608, -20.471758], [-47.407829, -20.472554], [-47.407671, -20.472614], [-47.407639, -20.472622], [-47.407422, -20.471814], [-47.4074, -20.471742], [-47.407177, -20.471316]] }, { "n": "Talhão 19", "d": "Área (mapa): 0.33 ha\nPlantio: 2013 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,7 - 4081,6 pl/ha", "p": [[-47.407639, -20.472622], [-47.407468, -20.472674], [-47.407351, -20.472224], [-47.407322, -20.472232], [-47.407279, -20.472099], [-47.407251, -20.472107], [-47.407195, -20.47194], [-47.407175, -20.471944], [-47.407115, -20.471795], [-47.407052, -20.471674], [-47.407075, -20.471578], [-47.407101, -20.471447], [-47.407141, -20.471363], [-47.407177, -20.471316], [-47.4074, -20.471742], [-47.407422, -20.471814], [-47.407639, -20.472622]] }, { "n": "Talhão 20", "d": "Área (mapa): 0.27 ha\nPlantio: 2013 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.406996, -20.472275], [-47.406998, -20.472115], [-47.407015, -20.471908], [-47.407053, -20.47172], [-47.407179, -20.47199], [-47.407374, -20.472392], [-47.407404, -20.472484], [-47.407448, -20.472686], [-47.407176, -20.472774], [-47.407131, -20.472549], [-47.407106, -20.472484], [-47.406996, -20.472275]] }, { "n": "Talhão 21", "d": "Área (mapa): 0.07 ha\nPlantio: 2013 - Varias\nEspacamento: 3,5 x 1,0 - 2857,1 pl/ha", "p": [[-47.407106, -20.472484], [-47.407131, -20.472549], [-47.407176, -20.472774], [-47.407013, -20.472822], [-47.406998, -20.472662], [-47.406996, -20.472275], [-47.407106, -20.472484]] }, { "n": "Talhão 22 A", "d": "Área (mapa): 0.30 ha\nPlantio: 2015 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.407192, -20.471243], [-47.40714, -20.471072], [-47.407118, -20.470958], [-47.407104, -20.470824], [-47.407101, -20.470686], [-47.407115, -20.470529], [-47.407528, -20.470569], [-47.40751, -20.470719], [-47.407512, -20.47083], [-47.407526, -20.470963], [-47.407557, -20.471108], [-47.407534, -20.471155], [-47.407452, -20.471175], [-47.407391, -20.471176], [-47.40731, -20.471196], [-47.407253, -20.471212], [-47.407196, -20.471243], [-47.407192, -20.471243]] }, { "n": "Talhão 22 B", "d": "Área (mapa): 0.24 ha\nPlantio: 2015 - Varias\nEspacamento: 3,5 x 1,0 - 2857,1 pl/ha", "p": [[-47.406778, -20.471119], [-47.406937, -20.470887], [-47.407004, -20.470749], [-47.407095, -20.470529], [-47.407115, -20.470529], [-47.407101, -20.470686], [-47.407104, -20.470824], [-47.407118, -20.470958], [-47.40714, -20.471072], [-47.407192, -20.471243], [-47.407132, -20.471317], [-47.4071, -20.471371], [-47.407046, -20.471548], [-47.40701, -20.471606], [-47.406998, -20.471613], [-47.406914, -20.471469], [-47.406859, -20.471348], [-47.406803, -20.471203], [-47.406778, -20.471119]] }, { "n": "Talhão 22 C", "d": "Área (mapa): 0.09 ha\nPlantio: 2015 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406998, -20.471613], [-47.406974, -20.471637], [-47.406941, -20.471649], [-47.406904, -20.471642], [-47.406698, -20.471514], [-47.406656, -20.471431], [-47.406687, -20.471323], [-47.40673, -20.471204], [-47.406778, -20.471119], [-47.406803, -20.471203], [-47.406859, -20.471348], [-47.406914, -20.471469], [-47.406998, -20.471613]] }, { "n": "Talhão 23", "d": "Área (mapa): 0.28 ha\nPlantio: 2015 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.407598, -20.469845], [-47.407532, -20.470539], [-47.407123, -20.470502], [-47.407138, -20.470403], [-47.407175, -20.470406], [-47.407192, -20.470241], [-47.407221, -20.470241], [-47.407275, -20.469819], [-47.407598, -20.469845]] }, { "n": "Talhão 24", "d": "Área (mapa): 0.32 ha\nPlantio: 2015 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.40761, -20.469822], [-47.407279, -20.469792], [-47.407297, -20.469643], [-47.407268, -20.469636], [-47.407287, -20.469505], [-47.407262, -20.469494], [-47.407273, -20.469383], [-47.407221, -20.4692], [-47.40724, -20.469127], [-47.407771, -20.469143], [-47.407704, -20.469293], [-47.407658, -20.469492], [-47.40761, -20.469822]] }, { "n": "Talhão 25", "d": "Área (mapa): 0.46 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.407591, -20.473732], [-47.408055, -20.474181], [-47.40756, -20.474842], [-47.407344, -20.474654], [-47.407559, -20.47379], [-47.407591, -20.473732]] }, { "n": "Talhão 26 A", "d": "Área (mapa): 0.66 ha\nPlantio: 2015 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406839, -20.474206], [-47.406939, -20.473822], [-47.407032, -20.473484], [-47.407134, -20.473222], [-47.407566, -20.473702], [-47.407531, -20.47384], [-47.407311, -20.47462], [-47.406839, -20.474206]] }, { "n": "Talhão 26 B", "d": "Área (mapa): 0.75 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406839, -20.474206], [-47.406636, -20.474025], [-47.406466, -20.473832], [-47.406403, -20.473768], [-47.406329, -20.473719], [-47.406234, -20.473663], [-47.40628, -20.473475], [-47.406368, -20.473329], [-47.406464, -20.473209], [-47.4069, -20.472885], [-47.406969, -20.472861], [-47.407002, -20.472872], [-47.407041, -20.473013], [-47.407117, -20.473199], [-47.407134, -20.473222], [-47.407032, -20.473484], [-47.406939, -20.473822], [-47.406839, -20.474206]] }, { "n": "Talhão 27", "d": "Área (mapa): 0.07 ha\nPlantio: 2015 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.407185, -20.469032], [-47.407156, -20.468968], [-47.407124, -20.468754], [-47.40711, -20.468678], [-47.407133, -20.468574], [-47.407345, -20.468575], [-47.407185, -20.469032]] }, { "n": "Talhão 28", "d": "Área (mapa): 0.25 ha\nPlantio: 2015 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,5 - 5714,3 pl/ha", "p": [[-47.407108, -20.468555], [-47.407094, -20.468659], [-47.407095, -20.468743], [-47.407131, -20.46893], [-47.407178, -20.469113], [-47.406926, -20.469166], [-47.406872, -20.469125], [-47.40682, -20.468911], [-47.406796, -20.468911], [-47.406749, -20.46879], [-47.406718, -20.46866], [-47.406684, -20.468565], [-47.406691, -20.468473], [-47.407108, -20.468555]] }, { "n": "Talhão 29", "d": "Área (mapa): 0.23 ha\nPlantio: 2015 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.406922, -20.469185], [-47.407195, -20.469135], [-47.407244, -20.469406], [-47.407261, -20.469708], [-47.407248, -20.469885], [-47.406986, -20.469869], [-47.406982, -20.469567], [-47.406967, -20.469414], [-47.406944, -20.469288], [-47.406922, -20.469185]] }, { "n": "Talhão 30", "d": "Área (mapa): 0.23 ha\nPlantio: 2015 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.407133, -20.470361], [-47.407035, -20.470618], [-47.406756, -20.470511], [-47.406877, -20.470184], [-47.406906, -20.470188], [-47.406952, -20.470019], [-47.406979, -20.469892], [-47.407248, -20.469907], [-47.407226, -20.470049], [-47.407196, -20.470184], [-47.407133, -20.470361]] }, { "n": "Talhão 31", "d": "Área (mapa): 0.41 ha\nPlantio: 2015 - Mundo Novo 376/84\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.407031, -20.470649], [-47.406952, -20.470814], [-47.406909, -20.470884], [-47.406821, -20.471011], [-47.406729, -20.471158], [-47.406702, -20.471216], [-47.406632, -20.471431], [-47.406335, -20.471252], [-47.406121, -20.471147], [-47.406152, -20.471078], [-47.406391, -20.470914], [-47.406539, -20.470778], [-47.406568, -20.470778], [-47.406692, -20.470585], [-47.406748, -20.470542], [-47.407031, -20.470649]] }, { "n": "Talhão 32", "d": "Área (mapa): 0.24 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.406869, -20.469174], [-47.406608, -20.469216], [-47.406498, -20.468939], [-47.406446, -20.468763], [-47.406419, -20.46858], [-47.406429, -20.468461], [-47.406437, -20.468423], [-47.406572, -20.468436], [-47.406678, -20.468469], [-47.406671, -20.468523], [-47.406672, -20.468584], [-47.406685, -20.468645], [-47.40672, -20.468779], [-47.406869, -20.469174]] }, { "n": "Talhão 33", "d": "Área (mapa): 0.23 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.406943, -20.469942], [-47.406816, -20.469917], [-47.406656, -20.469897], [-47.406675, -20.469805], [-47.406681, -20.469686], [-47.406675, -20.469556], [-47.406652, -20.469403], [-47.406609, -20.469243], [-47.406882, -20.46919], [-47.406921, -20.469384], [-47.406953, -20.46956], [-47.406963, -20.469716], [-47.406953, -20.469847], [-47.406943, -20.469942]] }, { "n": "Talhão 34", "d": "Área (mapa): 0.24 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.406367, -20.470482], [-47.406431, -20.470393], [-47.406495, -20.470274], [-47.406581, -20.470062], [-47.406614, -20.470066], [-47.406652, -20.46992], [-47.406923, -20.469966], [-47.406896, -20.470088], [-47.406782, -20.470385], [-47.406711, -20.470512], [-47.406627, -20.470651], [-47.406549, -20.470598], [-47.406376, -20.47049], [-47.406367, -20.470482]] }, { "n": "Talhão 35", "d": "Área (mapa): 0.28 ha\nPlantio: 2015 - Mundo Novo 379/19\nEspacamento: 3,5 x 0,75 - 3809,5 pl/ha", "p": [[-47.406426, -20.470856], [-47.406233, -20.470997], [-47.406067, -20.471106], [-47.40568, -20.47089], [-47.405724, -20.470851], [-47.405899, -20.470787], [-47.405923, -20.470806], [-47.406036, -20.47072], [-47.406069, -20.470743], [-47.406215, -20.470637], [-47.406363, -20.470498], [-47.406607, -20.470674], [-47.406543, -20.470751], [-47.406426, -20.470856]] }, { "n": "Talhão 36", "d": "Área (mapa): 0.33 ha\nPlantio: 2016 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.407185, -20.469032], [-47.407345, -20.468575], [-47.407513, -20.468584], [-47.407709, -20.468608], [-47.407849, -20.468637], [-47.407822, -20.468736], [-47.407875, -20.468747], [-47.407762, -20.469101], [-47.407542, -20.469096], [-47.407378, -20.469098], [-47.407215, -20.469097], [-47.407185, -20.469032]] }, { "n": "Talhão 37", "d": "Área (mapa): 0.18 ha", "p": [[-47.407935, -20.469213], [-47.407791, -20.469127], [-47.407916, -20.468743], [-47.407967, -20.468635], [-47.408098, -20.468645], [-47.408172, -20.468663], [-47.408308, -20.468741], [-47.407935, -20.469213]] }, { "n": "Talhão 38", "d": "Área (mapa): 0.26 ha\nPlantio: 2017 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406295, -20.47007], [-47.406119, -20.470023], [-47.406198, -20.469853], [-47.406233, -20.46973], [-47.406244, -20.469646], [-47.406237, -20.469493], [-47.406516, -20.469543], [-47.406634, -20.46956], [-47.406637, -20.469709], [-47.406622, -20.469828], [-47.406584, -20.469959], [-47.406517, -20.470124], [-47.406295, -20.47007]] }, { "n": "Talhão 39", "d": "Área (mapa): 0.22 ha\nPlantio: 2017 - Catuai Vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406253, -20.469447], [-47.406188, -20.469237], [-47.406155, -20.468936], [-47.406355, -20.468967], [-47.406474, -20.468977], [-47.406546, -20.46916], [-47.406593, -20.469293], [-47.406624, -20.4694], [-47.406634, -20.469518], [-47.406564, -20.469508], [-47.406253, -20.469447]] }, { "n": "Talhão 40", "d": "Área (mapa): 0.18 ha\nPlantio: 2017 - Catucai 2SL\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.406146, -20.468358], [-47.4064, -20.468412], [-47.406386, -20.468573], [-47.406396, -20.468703], [-47.406453, -20.468932], [-47.406343, -20.468929], [-47.406302, -20.468926], [-47.406265, -20.468911], [-47.406216, -20.468908], [-47.406134, -20.468909], [-47.406099, -20.468749], [-47.406123, -20.468745], [-47.406117, -20.468607], [-47.406123, -20.468489], [-47.406134, -20.468408], [-47.406146, -20.468358]] }, { "n": "Talhão 41", "d": "Área (mapa): 0.18 ha\nPlantio: 2017 - Acaua Novo\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.402862, -20.468037], [-47.402656, -20.468197], [-47.402379, -20.467699], [-47.402394, -20.467661], [-47.402467, -20.467599], [-47.402584, -20.467528], [-47.402862, -20.468037]] }, { "n": "Talhão 42", "d": "Área (mapa): 0.20 ha\nPlantio: 2017 - Acaua hibrido (22 itens)\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403177, -20.468625], [-47.40294, -20.468812], [-47.402746, -20.468448], [-47.402778, -20.468428], [-47.402719, -20.468326], [-47.402748, -20.468306], [-47.402693, -20.468219], [-47.402879, -20.468075], [-47.403177, -20.468625]] }, { "n": "Talhão 43", "d": "Área (mapa): 0.21 ha\nPlantio: 2017 - Asa Branca\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403497, -20.469225], [-47.403288, -20.469389], [-47.403145, -20.469142], [-47.403125, -20.469162], [-47.402965, -20.468858], [-47.403203, -20.468671], [-47.403497, -20.469225]] }, { "n": "Talhão 44", "d": "Área (mapa): 0.09 ha\nPlantio: 2017 - Catuai Vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403817, -20.469818], [-47.403797, -20.46983], [-47.40373, -20.469735], [-47.40371, -20.469743], [-47.403445, -20.469536], [-47.403357, -20.469396], [-47.403522, -20.469267], [-47.403817, -20.469818]] }, { "n": "Talhão 45", "d": "Área (mapa): 0.26 ha\nPlantio: 2017 - Mundo Novo 376/4\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.40316, -20.467803], [-47.402862, -20.468037], [-47.402584, -20.467528], [-47.402718, -20.467446], [-47.402738, -20.467415], [-47.402745, -20.467346], [-47.402768, -20.467292], [-47.402825, -20.467234], [-47.402845, -20.467218], [-47.40316, -20.467803]] }, { "n": "Talhão 46", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Acaia 474/19\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403476, -20.468392], [-47.403177, -20.468625], [-47.402879, -20.468075], [-47.403181, -20.467841], [-47.403476, -20.468392]] }, { "n": "Talhão 47", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Mundo Novo 388/17-1\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.4038, -20.468992], [-47.403497, -20.469225], [-47.403203, -20.468671], [-47.403501, -20.468437], [-47.4038, -20.468992]] }, { "n": "Talhão 48", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404124, -20.469588], [-47.403817, -20.469818], [-47.403522, -20.469267], [-47.403825, -20.469033], [-47.404124, -20.469588]] }, { "n": "Talhão 49", "d": "Área (mapa): 0.16 ha\nPlantio: 2017 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404456, -20.470199], [-47.404407, -20.470226], [-47.403946, -20.469961], [-47.403879, -20.469851], [-47.404149, -20.469637], [-47.404456, -20.470199]] }, { "n": "Talhão 50", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Mundo Novo 474/19\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403455, -20.467573], [-47.40316, -20.467803], [-47.402845, -20.467218], [-47.403152, -20.467007], [-47.403455, -20.467573]] }, { "n": "Talhão 51", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Guara\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403774, -20.468162], [-47.403476, -20.468392], [-47.403181, -20.467841], [-47.403476, -20.467611], [-47.403774, -20.468162]] }, { "n": "Talhão 52", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Catucai Rouxinol\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404098, -20.468762], [-47.4038, -20.468992], [-47.403501, -20.468437], [-47.4038, -20.468207], [-47.404098, -20.468762]] }, { "n": "Talhão 53", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Catucai Amarelo 24/137\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404422, -20.469362], [-47.404124, -20.469588], [-47.403825, -20.469033], [-47.404119, -20.468804], [-47.404422, -20.469362]] }, { "n": "Talhão 54", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Catucai amarelo 2SL (Guape)\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404746, -20.469962], [-47.404468, -20.470195], [-47.404456, -20.470199], [-47.404149, -20.469637], [-47.404443, -20.469403], [-47.404746, -20.469962]] }, { "n": "Talhão 55", "d": "Área (mapa): 0.15 ha\nPlantio: 2017 - Acaua V. Ac\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.405037, -20.470501], [-47.405021, -20.47052], [-47.404988, -20.47054], [-47.404935, -20.470529], [-47.404733, -20.470413], [-47.404539, -20.470297], [-47.404493, -20.470214], [-47.404763, -20.469996], [-47.405037, -20.470501]] }, { "n": "Talhão 56", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Acaia 479/19\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403761, -20.467332], [-47.403455, -20.467573], [-47.403152, -20.467007], [-47.403434, -20.466805], [-47.403467, -20.466785], [-47.403761, -20.467332]] }, { "n": "Talhão 57", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404081, -20.467924], [-47.403774, -20.468162], [-47.403476, -20.467611], [-47.403782, -20.467374], [-47.404081, -20.467924]] }, { "n": "Talhão 58", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Acaua 2\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404401, -20.468524], [-47.404098, -20.468762], [-47.4038, -20.468207], [-47.404102, -20.46797], [-47.404401, -20.468524]] }, { "n": "Talhão 59", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Arara\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404729, -20.469128], [-47.404539, -20.469276], [-47.404422, -20.469362], [-47.404119, -20.468804], [-47.404426, -20.468566], [-47.404729, -20.469128]] }, { "n": "Talhão 60", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Mundo Novo 474/19\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.405044, -20.469713], [-47.404746, -20.469962], [-47.404443, -20.469403], [-47.404746, -20.469162], [-47.405044, -20.469713]] }, { "n": "Talhão 61", "d": "Área (mapa): 0.22 ha\nPlantio: 2017 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.405263, -20.470127], [-47.405164, -20.470304], [-47.405137, -20.470369], [-47.405037, -20.470501], [-47.404763, -20.469996], [-47.405065, -20.469754], [-47.405263, -20.470127]] }, { "n": "Talhão 62", "d": "Área (mapa): 0.25 ha\nPlantio: 2017 - MN. 474/19 + Cat. 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403467, -20.466785], [-47.403774, -20.466601], [-47.404047, -20.467106], [-47.403761, -20.467332], [-47.403467, -20.466785]] }, { "n": "Talhão 63", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Acaua 7/52\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403782, -20.467374], [-47.404081, -20.467144], [-47.404375, -20.467694], [-47.404081, -20.467924], [-47.403782, -20.467374]] }, { "n": "Talhão 64", "d": "Área (mapa): 0.23 ha\nPlantio: 2017 - Catuai SH3\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404102, -20.46797], [-47.404392, -20.467744], [-47.404434, -20.467812], [-47.404414, -20.467835], [-47.404557, -20.468109], [-47.404523, -20.468235], [-47.404556, -20.468304], [-47.40457, -20.468392], [-47.404401, -20.468524], [-47.404102, -20.46797]] }, { "n": "Talhão 65", "d": "Área (mapa): 0.13 ha\nPlantio: 2017 - Catucai Azulao\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404426, -20.468566], [-47.404587, -20.468441], [-47.404701, -20.468654], [-47.404677, -20.468666], [-47.404761, -20.468833], [-47.404733, -20.468852], [-47.404834, -20.469046], [-47.404729, -20.469128], [-47.404426, -20.468566]] }, { "n": "Talhão 66", "d": "Área (mapa): 0.10 ha\nPlantio: 2017 - Catuai Vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404746, -20.469162], [-47.404859, -20.469076], [-47.405149, -20.469627], [-47.405044, -20.469713], [-47.404746, -20.469162]] }, { "n": "Talhão 67", "d": "Área (mapa): 0.08 ha\nPlantio: 2017 - Siriema AS1/ Japy SSP/ Saira\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.405065, -20.469754], [-47.405166, -20.469673], [-47.40532, -20.469824], [-47.405387, -20.469914], [-47.405263, -20.470127], [-47.405065, -20.469754]] }, { "n": "Talhão 69", "d": "Área (mapa): 0.28 ha\nPlantio: 2017 - Arara\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404345, -20.46683], [-47.40427, -20.466954], [-47.404247, -20.467053], [-47.404225, -20.46723], [-47.404164, -20.467273], [-47.403794, -20.466589], [-47.403866, -20.466496], [-47.403891, -20.466504], [-47.404052, -20.466348], [-47.404345, -20.46683]] }, { "n": "Talhão 70", "d": "Área (mapa): 0.27 ha\nPlantio: 2017 - Catuai Vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404643, -20.466581], [-47.404378, -20.466811], [-47.404297, -20.466647], [-47.40408, -20.466325], [-47.404144, -20.466271], [-47.404165, -20.466293], [-47.404439, -20.466045], [-47.40448, -20.466044], [-47.4045, -20.466051], [-47.404534, -20.466108], [-47.404523, -20.466204], [-47.404536, -20.466254], [-47.40457, -20.46631], [-47.404608, -20.466406], [-47.404643, -20.466581]] }, { "n": "Talhão 71", "d": "Área (mapa): 0.47 ha\nPlantio: 2017 - Arara\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.400999, -20.46672], [-47.400936, -20.466614], [-47.400898, -20.466534], [-47.400834, -20.466363], [-47.400765, -20.466126], [-47.400733, -20.466131], [-47.400714, -20.466005], [-47.401274, -20.465752], [-47.401285, -20.465959], [-47.401312, -20.466115], [-47.401342, -20.466206], [-47.401414, -20.46637], [-47.401423, -20.466404], [-47.401411, -20.466439], [-47.401056, -20.466715], [-47.401028, -20.466723], [-47.400999, -20.46672]] }, { "n": "Talhão 72", "d": "Área (mapa): 0.53 ha\nPlantio: 2017 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.400602, -20.465589], [-47.400617, -20.465252], [-47.401325, -20.465112], [-47.401289, -20.465415], [-47.401276, -20.465603], [-47.401277, -20.465721], [-47.400718, -20.465966], [-47.400685, -20.465967], [-47.400673, -20.465959], [-47.400635, -20.46588], [-47.400633, -20.46575], [-47.400604, -20.46575], [-47.400602, -20.465589]] }, { "n": "Talhão 73", "d": "Área (mapa): 0.51 ha\nPlantio: 2017 - Catuai vermelho 144\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401356, -20.464997], [-47.401341, -20.465082], [-47.400624, -20.465218], [-47.400619, -20.465115], [-47.400633, -20.465], [-47.400656, -20.464888], [-47.400698, -20.464743], [-47.40078, -20.464497], [-47.401489, -20.464617], [-47.401402, -20.464847], [-47.401356, -20.464997]] }, { "n": "Talhão 74", "d": "Área (mapa): 0.50 ha\nPlantio: 2017 - Catuai vermelho 144\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401509, -20.464593], [-47.400804, -20.464466], [-47.400851, -20.46435], [-47.400939, -20.464181], [-47.401042, -20.463996], [-47.401177, -20.463791], [-47.401747, -20.464204], [-47.401635, -20.464354], [-47.401588, -20.464439], [-47.401509, -20.464593]] }, { "n": "Talhão 75", "d": "Área (mapa): 0.50 ha\nPlantio: 2017 - Catuai vermelho 144\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.40212, -20.463732], [-47.402149, -20.463773], [-47.402157, -20.463808], [-47.402089, -20.463858], [-47.401863, -20.464049], [-47.401799, -20.464119], [-47.401759, -20.464173], [-47.40121, -20.463764], [-47.401245, -20.46371], [-47.40131, -20.463644], [-47.40137, -20.46357], [-47.401478, -20.463469], [-47.401595, -20.463376], [-47.401721, -20.46329], [-47.40212, -20.463732]] }, { "n": "Talhão 76", "d": "Área (mapa): 0.29 ha\nPlantio: 2020 - Siriema\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401735, -20.465711], [-47.401716, -20.465811], [-47.401709, -20.465891], [-47.401707, -20.466018], [-47.401734, -20.466212], [-47.401537, -20.466357], [-47.401504, -20.466369], [-47.401476, -20.466373], [-47.401438, -20.466343], [-47.401413, -20.466301], [-47.401367, -20.466191], [-47.401331, -20.466019], [-47.401317, -20.465882], [-47.40131, -20.46571], [-47.40132, -20.465598], [-47.401735, -20.465711]] }, { "n": "Talhão 77", "d": "Área (mapa): 0.38 ha\nPlantio: 2020 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401312, -20.465556], [-47.40137, -20.465372], [-47.401351, -20.465223], [-47.401366, -20.465097], [-47.401381, -20.46502], [-47.40142, -20.464908], [-47.401982, -20.465119], [-47.401876, -20.465357], [-47.401801, -20.465546], [-47.401763, -20.465676], [-47.401312, -20.465556]] }, { "n": "Talhão 78", "d": "Área (mapa): 0.47 ha\nPlantio: 2020 - Varias\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401427, -20.464862], [-47.401482, -20.464735], [-47.40147, -20.464716], [-47.401521, -20.464635], [-47.401624, -20.464424], [-47.401672, -20.464339], [-47.401768, -20.464219], [-47.40229, -20.464701], [-47.402146, -20.464875], [-47.402074, -20.464991], [-47.402006, -20.465088], [-47.401427, -20.464862]] }, { "n": "Talhão 79", "d": "Área (mapa): 1.05 ha\nPlantio: 2020 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.401801, -20.464211], [-47.401796, -20.464165], [-47.401864, -20.464087], [-47.40194, -20.464021], [-47.402013, -20.463967], [-47.402094, -20.463916], [-47.402179, -20.463857], [-47.402174, -20.463838], [-47.402227, -20.463807], [-47.40216, -20.46372], [-47.401786, -20.463304], [-47.401785, -20.463239], [-47.401797, -20.463212], [-47.401931, -20.463157], [-47.401943, -20.463183], [-47.402098, -20.46312], [-47.402256, -20.463068], [-47.402317, -20.463044], [-47.402378, -20.463036], [-47.402767, -20.4644], [-47.40269, -20.464416], [-47.402629, -20.464444], [-47.40254, -20.464499], [-47.402403, -20.464604], [-47.402327, -20.464689], [-47.401801, -20.464211]] }, { "n": "Talhão 80 A", "d": "Área (mapa): 0.36 ha\nPlantio: 2020 - Catuai Amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403277, -20.464347], [-47.403199, -20.464336], [-47.402954, -20.464348], [-47.402795, -20.464377], [-47.402665, -20.463908], [-47.402832, -20.463879], [-47.40304, -20.463853], [-47.403122, -20.463848], [-47.403195, -20.463847], [-47.403277, -20.463853], [-47.403355, -20.463868], [-47.403441, -20.463889], [-47.403277, -20.464347]] }, { "n": "Talhão 80 B", "d": "Área (mapa): 1.27 ha\nPlantio: 2020 - Catuai vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403441, -20.463889], [-47.403355, -20.463868], [-47.403277, -20.463853], [-47.403195, -20.463847], [-47.403122, -20.463848], [-47.40304, -20.463853], [-47.402832, -20.463879], [-47.402665, -20.463908], [-47.402414, -20.463016], [-47.402549, -20.462987], [-47.402561, -20.462964], [-47.402996, -20.46287], [-47.403138, -20.462826], [-47.403467, -20.462734], [-47.403566, -20.462744], [-47.403625, -20.462911], [-47.403723, -20.463116], [-47.403441, -20.463889]] }, { "n": "Talhão 81", "d": "Área (mapa): 0.74 ha\nPlantio: 2020 - Catuai vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.40371, -20.464616], [-47.403639, -20.464541], [-47.403565, -20.464481], [-47.403449, -20.464409], [-47.403371, -20.46438], [-47.403314, -20.464365], [-47.403728, -20.463231], [-47.403782, -20.463246], [-47.404121, -20.464021], [-47.404218, -20.464234], [-47.40371, -20.464616]] }, { "n": "Talhão 82", "d": "Área (mapa): 0.30 ha\nPlantio: 2020 - Catuai vermelho 99\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.404273, -20.464344], [-47.404261, -20.464364], [-47.40434, -20.464466], [-47.404354, -20.464573], [-47.404342, -20.4646], [-47.40431, -20.464654], [-47.404303, -20.464723], [-47.404321, -20.464776], [-47.404346, -20.464837], [-47.40408, -20.46504], [-47.403751, -20.464635], [-47.404219, -20.464276], [-47.404273, -20.464344]] }, { "n": "Talhão 83", "d": "Área (mapa): 1.92 ha\nPlantio: 2020 - Catuai amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.402829, -20.464433], [-47.402865, -20.464402], [-47.402951, -20.46439], [-47.403126, -20.464383], [-47.403273, -20.464393], [-47.403388, -20.464418], [-47.403508, -20.464485], [-47.403619, -20.464579], [-47.40376, -20.464715], [-47.403914, -20.464877], [-47.404056, -20.465086], [-47.404322, -20.464883], [-47.404375, -20.464879], [-47.404425, -20.464943], [-47.404464, -20.465057], [-47.404499, -20.465225], [-47.404527, -20.46542], [-47.404566, -20.465591], [-47.404503, -20.465692], [-47.404483, -20.465753], [-47.404486, -20.465925], [-47.40424, -20.466101], [-47.404252, -20.46612], [-47.403921, -20.466362], [-47.402829, -20.464433]] }, { "n": "Talhão 84", "d": "Área (mapa): 2.04 ha\nPlantio: 2020 - Catuai amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.402183, -20.464913], [-47.402231, -20.464836], [-47.402372, -20.464689], [-47.402678, -20.464458], [-47.402792, -20.464434], [-47.403885, -20.466389], [-47.403247, -20.466849], [-47.402183, -20.464913]] }, { "n": "Talhão 85", "d": "Área (mapa): 1.65 ha\nPlantio: 2020 - Catuai amarelo 62\nEspacamento: 3,5 x 0,6 - 4761,9 pl/ha", "p": [[-47.403227, -20.466865], [-47.402702, -20.467251], [-47.402149, -20.466329], [-47.401985, -20.466033], [-47.401916, -20.46608], [-47.401899, -20.466057], [-47.40177, -20.466143], [-47.401748, -20.466055], [-47.401742, -20.465918], [-47.40176, -20.465768], [-47.401834, -20.465553], [-47.401968, -20.46526], [-47.402099, -20.465002], [-47.402159, -20.464955], [-47.403227, -20.466865]] }, { "n": "Talhão 86", "d": "Área (mapa): 0.09 ha", "p": [[-47.405273, -20.470226], [-47.405696, -20.470132], [-47.405727, -20.470288], [-47.405654, -20.470312], [-47.405544, -20.470341], [-47.405182, -20.470395], [-47.405273, -20.470226]] }, { "n": "Talhão 87", "d": "Área (mapa): 0.62 ha", "p": [[-47.406125, -20.471423], [-47.406034, -20.471344], [-47.405935, -20.471303], [-47.405727, -20.471275], [-47.405595, -20.47122], [-47.405273, -20.471006], [-47.404934, -20.470724], [-47.404864, -20.470672], [-47.404678, -20.470556], [-47.404746, -20.470474], [-47.405714, -20.47097], [-47.406134, -20.471193], [-47.406266, -20.471272], [-47.406509, -20.471452], [-47.406525, -20.47144], [-47.406906, -20.471726], [-47.406894, -20.471779], [-47.406871, -20.471837], [-47.406826, -20.471865], [-47.406741, -20.471912], [-47.406125, -20.471423]] }, { "n": "Talhão 88", "d": "Área (mapa): 0.26 ha", "p": [[-47.400811, -20.46691], [-47.400608, -20.467032], [-47.400186, -20.466181], [-47.400454, -20.466054], [-47.400513, -20.466187], [-47.400477, -20.466199], [-47.400549, -20.466359], [-47.400528, -20.466371], [-47.400672, -20.466702], [-47.400701, -20.466697], [-47.400811, -20.46691]] }, { "n": "Talhão 89", "d": "Área (mapa): 0.50 ha", "p": [[-47.400553, -20.465617], [-47.400564, -20.465785], [-47.400611, -20.465945], [-47.400149, -20.466147], [-47.400098, -20.466013], [-47.400038, -20.465819], [-47.400002, -20.465647], [-47.399992, -20.465514], [-47.399989, -20.465338], [-47.399992, -20.465254], [-47.400547, -20.465265], [-47.400553, -20.465617]] }, { "n": "Talhão 90", "d": "Área (mapa): 0.84 ha", "p": [[-47.400913, -20.464101], [-47.400885, -20.464151], [-47.400742, -20.464428], [-47.400738, -20.464432], [-47.400645, -20.464713], [-47.400572, -20.465001], [-47.400546, -20.4652], [-47.400547, -20.465246], [-47.399996, -20.465234], [-47.400012, -20.464947], [-47.400026, -20.464821], [-47.400045, -20.464706], [-47.39999, -20.464603], [-47.400051, -20.464358], [-47.400129, -20.464131], [-47.400913, -20.464101]] }, { "n": "Talhão 91", "d": "Área (mapa): 0.77 ha", "p": [[-47.400137, -20.464108], [-47.400169, -20.464046], [-47.400232, -20.463911], [-47.400299, -20.46375], [-47.400282, -20.463742], [-47.400361, -20.463577], [-47.400511, -20.463513], [-47.401649, -20.463172], [-47.401727, -20.463167], [-47.40176, -20.463205], [-47.401611, -20.463322], [-47.401377, -20.463513], [-47.401156, -20.463722], [-47.401012, -20.463923], [-47.400921, -20.464085], [-47.400137, -20.464108]] }], "exps": [{ "n": "Fertiglobal plantio", "d": "", "p": [[-47.400533, -20.465223], [-47.400534, -20.465199], [-47.400538, -20.465148], [-47.400542, -20.465079], [-47.400556, -20.464978], [-47.400567, -20.464907], [-47.400582, -20.464838], [-47.400594, -20.464791], [-47.400617, -20.464719], [-47.400678, -20.464737], [-47.400656, -20.4648], [-47.400637, -20.464885], [-47.400621, -20.464974], [-47.400609, -20.465056], [-47.400605, -20.465132], [-47.400604, -20.465225], [-47.400533, -20.465223]] }, { "n": "Timac plantio", "d": "", "p": [[-47.400464, -20.465229], [-47.400464, -20.465204], [-47.400468, -20.465116], [-47.400479, -20.465008], [-47.400492, -20.464915], [-47.400516, -20.464816], [-47.400552, -20.464705], [-47.400584, -20.464604], [-47.400612, -20.464527], [-47.400637, -20.464449], [-47.400674, -20.464365], [-47.400703, -20.464295], [-47.400747, -20.46422], [-47.400804, -20.464103], [-47.40088, -20.464101], [-47.400857, -20.464143], [-47.400828, -20.464199], [-47.4008, -20.464248], [-47.400764, -20.464325], [-47.400726, -20.46441], [-47.400696, -20.464484], [-47.400661, -20.464574], [-47.400634, -20.464649], [-47.400592, -20.464791], [-47.400565, -20.464913], [-47.400554, -20.464988], [-47.400542, -20.465071], [-47.400531, -20.465222], [-47.400464, -20.465229]] }, { "n": "Bokashi", "d": "", "p": [[-47.400292, -20.465233], [-47.400295, -20.46517], [-47.400298, -20.465083], [-47.400314, -20.464969], [-47.400336, -20.464867], [-47.400355, -20.464779], [-47.400375, -20.464693], [-47.400408, -20.464601], [-47.400441, -20.464501], [-47.40049, -20.464377], [-47.400526, -20.464274], [-47.400568, -20.464197], [-47.400607, -20.46411], [-47.400804, -20.464099], [-47.40079, -20.46413], [-47.400751, -20.464206], [-47.400716, -20.464265], [-47.400674, -20.464358], [-47.400638, -20.464438], [-47.400616, -20.464519], [-47.400586, -20.4646], [-47.400557, -20.464694], [-47.400535, -20.464761], [-47.400507, -20.464858], [-47.400485, -20.464963], [-47.400477, -20.465041], [-47.400469, -20.465126], [-47.400466, -20.465226], [-47.400292, -20.465233]] }, { "n": "Super Bac", "d": "", "p": [[-47.401683, -20.464101], [-47.401567, -20.464019], [-47.401429, -20.463916], [-47.401529, -20.463805], [-47.401605, -20.463727], [-47.401685, -20.463661], [-47.401755, -20.463601], [-47.401843, -20.463534], [-47.401918, -20.46348], [-47.402116, -20.463698], [-47.402018, -20.463766], [-47.401928, -20.463839], [-47.401846, -20.463915], [-47.401762, -20.464009], [-47.401683, -20.464101]] }, { "n": "gotejo enterrado", "d": "", "p": [[-47.402785, -20.464307], [-47.402766, -20.464214], [-47.402744, -20.464124], [-47.402715, -20.464029], [-47.402672, -20.46392], [-47.40278, -20.463896], [-47.402852, -20.463884], [-47.402948, -20.463868], [-47.403075, -20.463854], [-47.403195, -20.463846], [-47.403281, -20.463849], [-47.40341, -20.463876], [-47.403477, -20.463896], [-47.403407, -20.464076], [-47.403352, -20.46423], [-47.403308, -20.464366], [-47.40323, -20.464362], [-47.403114, -20.464365], [-47.402986, -20.464376], [-47.402821, -20.464402], [-47.402785, -20.464307]] }, { "n": "Agrarius", "d": "", "p": [[-47.402619, -20.463736], [-47.402726, -20.463712], [-47.402879, -20.463693], [-47.402999, -20.463678], [-47.403163, -20.463665], [-47.403296, -20.463662], [-47.403429, -20.463683], [-47.403536, -20.463713], [-47.403503, -20.463806], [-47.403482, -20.463891], [-47.403368, -20.463866], [-47.403222, -20.463854], [-47.403088, -20.463858], [-47.402958, -20.463874], [-47.402844, -20.463882], [-47.402673, -20.463915], [-47.402619, -20.463736]] }, { "n": "Regenerativo Catuai 62", "d": "", "p": [[-47.401877, -20.465374], [-47.401758, -20.465691], [-47.40146, -20.465611], [-47.40137, -20.465591], [-47.401391, -20.465489], [-47.40142, -20.465354], [-47.401401, -20.465293], [-47.401381, -20.465168], [-47.40142, -20.465022], [-47.401474, -20.46491], [-47.401521, -20.464938], [-47.4018, -20.465051], [-47.401985, -20.465121], [-47.401877, -20.465374]] }, { "n": "Caltim", "d": "", "p": [[-47.403343, -20.464323], [-47.403374, -20.464208], [-47.403412, -20.464107], [-47.403515, -20.464142], [-47.403598, -20.464173], [-47.403686, -20.464218], [-47.403784, -20.464278], [-47.40389, -20.46437], [-47.403974, -20.464453], [-47.403727, -20.464635], [-47.403625, -20.464548], [-47.403536, -20.464477], [-47.403423, -20.464418], [-47.403337, -20.464385], [-47.403343, -20.464323]] }, { "n": "N matiello", "d": "", "p": [[-47.403181, -20.464802], [-47.403335, -20.464705], [-47.403461, -20.464605], [-47.403571, -20.464515], [-47.403648, -20.464586], [-47.403712, -20.46466], [-47.403587, -20.464756], [-47.403484, -20.464827], [-47.403403, -20.464896], [-47.403265, -20.464994], [-47.403187, -20.465045], [-47.403091, -20.464866], [-47.403181, -20.464802]] }, { "n": "Plant Defender", "d": "", "p": [[-47.403394, -20.465258], [-47.403545, -20.465146], [-47.403684, -20.465049], [-47.403794, -20.464959], [-47.403908, -20.464861], [-47.403967, -20.464915], [-47.404041, -20.465023], [-47.403947, -20.465095], [-47.403836, -20.465179], [-47.403755, -20.465242], [-47.403625, -20.465326], [-47.403514, -20.465403], [-47.403426, -20.465465], [-47.403335, -20.465298], [-47.403394, -20.465258]] }, { "n": "Ihara Sugoy", "d": "", "p": [[-47.403518, -20.465408], [-47.403613, -20.465345], [-47.40372, -20.465273], [-47.403846, -20.465164], [-47.404022, -20.465026], [-47.404075, -20.465106], [-47.404125, -20.465076], [-47.404189, -20.465154], [-47.404082, -20.465234], [-47.403956, -20.465331], [-47.403821, -20.465437], [-47.403694, -20.465516], [-47.403532, -20.465637], [-47.403483, -20.465547], [-47.403438, -20.465469], [-47.403518, -20.465408]] }, { "n": "Wirstchat adulto", "d": "", "p": [[-47.403583, -20.465608], [-47.403682, -20.465527], [-47.403771, -20.465463], [-47.403888, -20.465384], [-47.404011, -20.465284], [-47.404116, -20.465204], [-47.404214, -20.465132], [-47.40431, -20.465062], [-47.40438, -20.465011], [-47.404425, -20.464973], [-47.404435, -20.465006], [-47.404457, -20.46507], [-47.404484, -20.465178], [-47.404382, -20.465252], [-47.404295, -20.465312], [-47.404205, -20.465388], [-47.404092, -20.465475], [-47.403992, -20.465545], [-47.403896, -20.465618], [-47.403799, -20.465686], [-47.403723, -20.465746], [-47.403621, -20.465819], [-47.403532, -20.465645], [-47.403583, -20.465608]] }, { "n": "Luxemburg", "d": "", "p": [[-47.402873, -20.464738], [-47.402746, -20.464829], [-47.402635, -20.464913], [-47.402518, -20.464987], [-47.402416, -20.465065], [-47.402305, -20.465134], [-47.402241, -20.465022], [-47.402397, -20.464912], [-47.40258, -20.46478], [-47.402756, -20.464641], [-47.402872, -20.464561], [-47.402949, -20.464674], [-47.402873, -20.464738]] }, { "n": "Stoller BlueN", "d": "", "p": [[-47.403018, -20.464811], [-47.403066, -20.464907], [-47.403097, -20.464961], [-47.402946, -20.46507], [-47.402808, -20.465169], [-47.402679, -20.465269], [-47.402531, -20.465376], [-47.402469, -20.465431], [-47.402393, -20.46528], [-47.40273, -20.465024], [-47.402889, -20.464909], [-47.403018, -20.464811]] }, { "n": "FertiNutri", "d": "", "p": [[-47.403281, -20.465266], [-47.403342, -20.465376], [-47.403366, -20.465402], [-47.403275, -20.465473], [-47.403142, -20.465556], [-47.403047, -20.465639], [-47.402906, -20.46575], [-47.402792, -20.465831], [-47.402723, -20.465876], [-47.402643, -20.465727], [-47.402751, -20.465672], [-47.402836, -20.465601], [-47.402961, -20.465506], [-47.403066, -20.465425], [-47.403178, -20.465342], [-47.403281, -20.465266]] }, { "n": "campo solo", "d": "", "p": [[-47.402606, -20.465726], [-47.402654, -20.46581], [-47.402502, -20.465925], [-47.402358, -20.466034], [-47.402242, -20.466116], [-47.40211, -20.466216], [-47.40201, -20.466043], [-47.402124, -20.465964], [-47.402289, -20.465837], [-47.402439, -20.465732], [-47.402554, -20.465652], [-47.402606, -20.465726]] }, { "n": "Koch", "d": "", "p": [[-47.402871, -20.466202], [-47.40291, -20.466283], [-47.402966, -20.466389], [-47.402921, -20.466414], [-47.402827, -20.466488], [-47.402745, -20.466545], [-47.40263, -20.466635], [-47.402538, -20.466698], [-47.402443, -20.466773], [-47.402239, -20.466467], [-47.402297, -20.46643], [-47.402406, -20.466354], [-47.402504, -20.466286], [-47.40261, -20.466205], [-47.402712, -20.466135], [-47.4028, -20.46606], [-47.4028, -20.46606], [-47.402871, -20.466202]] }, { "n": "Synkka", "d": "", "p": [[-47.402918, -20.468021], [-47.402874, -20.467945], [-47.402831, -20.467861], [-47.402789, -20.46778], [-47.402746, -20.467702], [-47.402703, -20.467622], [-47.402647, -20.467525], [-47.402638, -20.467512], [-47.402723, -20.467448], [-47.40276, -20.467375], [-47.402822, -20.467502], [-47.402861, -20.467569], [-47.402945, -20.467725], [-47.403002, -20.467839], [-47.403051, -20.467919], [-47.402918, -20.468021]] }, { "n": "Basf", "d": "", "p": [[-47.403239, -20.468608], [-47.403164, -20.468475], [-47.403085, -20.468326], [-47.403008, -20.46819], [-47.402951, -20.468071], [-47.402924, -20.46804], [-47.403081, -20.467912], [-47.403129, -20.468011], [-47.403189, -20.468097], [-47.403249, -20.468224], [-47.403289, -20.468308], [-47.403333, -20.468392], [-47.403391, -20.468485], [-47.403239, -20.468608]] }, { "n": "Spray Tech", "d": "", "p": [[-47.40353, -20.468376], [-47.403472, -20.468276], [-47.403389, -20.468132], [-47.403321, -20.467978], [-47.403217, -20.467799], [-47.403339, -20.467706], [-47.4034, -20.467798], [-47.403476, -20.467912], [-47.403541, -20.468049], [-47.403592, -20.468154], [-47.403667, -20.468281], [-47.40353, -20.468376]] }, { "n": "Globachem Broca", "d": "", "p": [[-47.403628, -20.468207], [-47.403562, -20.468089], [-47.403465, -20.467907], [-47.403401, -20.467799], [-47.403355, -20.467705], [-47.403518, -20.467572], [-47.403613, -20.467742], [-47.403695, -20.467891], [-47.40377, -20.46805], [-47.403833, -20.46814], [-47.403677, -20.468278], [-47.403628, -20.468207]] }, { "n": "Timac Adulto", "d": "", "p": [[-47.403239, -20.468633], [-47.40335, -20.468547], [-47.40342, -20.46849], [-47.403479, -20.468596], [-47.403571, -20.468766], [-47.403654, -20.468915], [-47.403717, -20.469036], [-47.403742, -20.469069], [-47.403553, -20.469212], [-47.403452, -20.469033], [-47.403392, -20.468904], [-47.403317, -20.468762], [-47.403239, -20.468633]] }, { "n": "Liberfos", "d": "", "p": [[-47.403748, -20.46824], [-47.403789, -20.468303], [-47.403845, -20.468403], [-47.403905, -20.468512], [-47.403954, -20.468601], [-47.404, -20.468701], [-47.404068, -20.46882], [-47.40399, -20.468875], [-47.403818, -20.469], [-47.403701, -20.468776], [-47.403566, -20.468531], [-47.403511, -20.46843], [-47.403541, -20.468399], [-47.403748, -20.46824]] }, { "n": "Doses de K", "d": "", "p": [[-47.404364, -20.467758], [-47.404538, -20.468045], [-47.404564, -20.468317], [-47.404575, -20.468408], [-47.404526, -20.468456], [-47.404463, -20.468331], [-47.404373, -20.468154], [-47.404314, -20.468054], [-47.40421, -20.467866], [-47.404364, -20.467758]] }, { "n": "Renovagro", "d": "", "p": [[-47.404126, -20.468801], [-47.404268, -20.468696], [-47.404354, -20.468854], [-47.404415, -20.468963], [-47.404462, -20.469073], [-47.40452, -20.469187], [-47.404573, -20.469267], [-47.404433, -20.469368], [-47.404373, -20.469273], [-47.404305, -20.46914], [-47.404228, -20.468998], [-47.404126, -20.468801]] }, { "n": "Plant Heath", "d": "", "p": [[-47.404844, -20.469908], [-47.404819, -20.469927], [-47.404792, -20.469865], [-47.404748, -20.4698], [-47.404711, -20.469726], [-47.404658, -20.469638], [-47.40458, -20.469481], [-47.404512, -20.469366], [-47.404494, -20.469346], [-47.404637, -20.469253], [-47.404687, -20.469344], [-47.404747, -20.469446], [-47.404797, -20.46955], [-47.404866, -20.469666], [-47.404923, -20.469777], [-47.404949, -20.469823], [-47.404844, -20.469908]] }, { "n": "Diferentes Lâminas", "d": "", "p": [[-47.408306, -20.4728], [-47.408337, -20.472888], [-47.408364, -20.472991], [-47.408389, -20.473102], [-47.408423, -20.473224], [-47.408447, -20.473316], [-47.408477, -20.473416], [-47.4085, -20.473505], [-47.408444, -20.473604], [-47.40835, -20.473689], [-47.40834, -20.473746], [-47.408257, -20.473841], [-47.408201, -20.473906], [-47.408156, -20.473735], [-47.408104, -20.47359], [-47.408069, -20.473469], [-47.408027, -20.47331], [-47.407982, -20.473141], [-47.407938, -20.472974], [-47.407919, -20.472922], [-47.407989, -20.472904], [-47.408103, -20.47287], [-47.4082, -20.472833], [-47.408306, -20.4728]] }, { "n": "podas e condução de brotos", "d": "", "p": [[-47.408053, -20.472477], [-47.407995, -20.472509], [-47.407941, -20.472521], [-47.407919, -20.472424], [-47.407903, -20.472252], [-47.407892, -20.472082], [-47.407876, -20.471909], [-47.407851, -20.47176], [-47.407822, -20.471575], [-47.407786, -20.471447], [-47.407774, -20.471369], [-47.40786, -20.471337], [-47.407973, -20.471343], [-47.408001, -20.471411], [-47.408027, -20.471528], [-47.408046, -20.471634], [-47.408075, -20.471757], [-47.40808, -20.471903], [-47.408094, -20.472046], [-47.408106, -20.472184], [-47.40811, -20.472307], [-47.40814, -20.472427], [-47.408053, -20.472477]] }, { "n": "Genética seco e irrigado", "d": "", "p": [[-47.407926, -20.47252], [-47.407841, -20.472551], [-47.407765, -20.472272], [-47.407683, -20.471953], [-47.407627, -20.471711], [-47.407545, -20.471559], [-47.407421, -20.471336], [-47.407358, -20.471206], [-47.407513, -20.471191], [-47.407561, -20.471297], [-47.407665, -20.471485], [-47.407718, -20.471606], [-47.407775, -20.471766], [-47.407818, -20.471942], [-47.407856, -20.472089], [-47.407887, -20.472247], [-47.407895, -20.472337], [-47.407926, -20.47252]] }, { "n": "Manejo de mato", "d": "", "p": [[-47.407613, -20.472638], [-47.407456, -20.47268], [-47.407413, -20.472523], [-47.407386, -20.472402], [-47.407331, -20.472172], [-47.407307, -20.472081], [-47.407262, -20.471946], [-47.407224, -20.471822], [-47.407176, -20.471712], [-47.407116, -20.4716], [-47.407068, -20.471539], [-47.407111, -20.471404], [-47.407156, -20.471333], [-47.407274, -20.471546], [-47.407357, -20.471719], [-47.407404, -20.471857], [-47.407455, -20.472033], [-47.407491, -20.472169], [-47.40755, -20.472401], [-47.407599, -20.472589], [-47.407613, -20.472638]] }, { "n": "BioFlora", "d": "", "p": [[-47.407433, -20.472697], [-47.407276, -20.472749], [-47.407259, -20.472661], [-47.407231, -20.472524], [-47.407179, -20.472411], [-47.407123, -20.472298], [-47.407066, -20.472171], [-47.406997, -20.472024], [-47.407002, -20.471915], [-47.407024, -20.471804], [-47.407044, -20.471711], [-47.407154, -20.471952], [-47.407243, -20.472152], [-47.407329, -20.472312], [-47.407371, -20.472404], [-47.407399, -20.472503], [-47.407433, -20.472697]] }, { "n": "Doses de N em recepa", "d": "", "p": [[-47.407873, -20.474413], [-47.407721, -20.474622], [-47.407551, -20.474839], [-47.407433, -20.47473], [-47.407481, -20.474672], [-47.407574, -20.474545], [-47.40769, -20.474394], [-47.407838, -20.47419], [-47.407934, -20.474067], [-47.408049, -20.474168], [-47.407873, -20.474413]] }, { "n": "Netafim", "d": "", "p": [[-47.407705, -20.469261], [-47.407669, -20.469394], [-47.407644, -20.46955], [-47.407617, -20.469712], [-47.4076, -20.469829], [-47.407522, -20.469828], [-47.407396, -20.469814], [-47.407271, -20.469799], [-47.4073, -20.469572], [-47.407319, -20.469474], [-47.407338, -20.469367], [-47.407365, -20.469248], [-47.407401, -20.469135], [-47.407751, -20.469149], [-47.407705, -20.469261]] }, { "n": "Multitecnica", "d": "", "p": [[-47.406868, -20.469176], [-47.406634, -20.469214], [-47.406588, -20.469079], [-47.406529, -20.468948], [-47.406485, -20.46881], [-47.406453, -20.468616], [-47.406461, -20.468456], [-47.406468, -20.468426], [-47.406575, -20.468449], [-47.406674, -20.468481], [-47.406664, -20.468568], [-47.40669, -20.468717], [-47.406751, -20.468895], [-47.406819, -20.469049], [-47.406868, -20.469176]] }, { "n": "Kracht BM", "d": "", "p": [[-47.40615, -20.470637], [-47.406028, -20.470581], [-47.405986, -20.470563], [-47.406081, -20.470489], [-47.406164, -20.470406], [-47.406231, -20.470317], [-47.406284, -20.470228], [-47.406342, -20.470124], [-47.406493, -20.470164], [-47.406443, -20.470276], [-47.40639, -20.470374], [-47.406326, -20.47047], [-47.406234, -20.470561], [-47.40615, -20.470637]] }, { "n": "AgCoffee", "d": "", "p": [[-47.406481, -20.471424], [-47.406664, -20.471577], [-47.406904, -20.471766], [-47.40688, -20.471801], [-47.406852, -20.471849], [-47.406786, -20.471882], [-47.406627, -20.471754], [-47.406459, -20.471615], [-47.406311, -20.471492], [-47.406173, -20.471383], [-47.406265, -20.471269], [-47.406481, -20.471424]] }, { "n": "Kracht Bio", "d": "", "p": [[-47.402074, -20.464168], [-47.402213, -20.46405], [-47.402386, -20.463955], [-47.402516, -20.463902], [-47.402637, -20.463862], [-47.402653, -20.463922], [-47.402551, -20.463956], [-47.402432, -20.464001], [-47.402308, -20.464075], [-47.402177, -20.464169], [-47.402067, -20.464255], [-47.401973, -20.46434], [-47.401924, -20.464305], [-47.402074, -20.464168]] }, { "n": "Regenerativo Siriema", "d": "", "p": [[-47.40172, -20.465954], [-47.401744, -20.466193], [-47.401705, -20.466238], [-47.401623, -20.466301], [-47.401552, -20.466356], [-47.40149, -20.466366], [-47.40144, -20.466245], [-47.401378, -20.466132], [-47.401363, -20.465876], [-47.401359, -20.465607], [-47.40174, -20.465723], [-47.40172, -20.465954]] }, { "n": "Variedades", "d": "", "p": [[-47.401325, -20.46514], [-47.401309, -20.465313], [-47.401285, -20.465468], [-47.401293, -20.465726], [-47.401114, -20.465814], [-47.400859, -20.465929], [-47.400731, -20.465974], [-47.400675, -20.465806], [-47.400658, -20.465687], [-47.400644, -20.465491], [-47.400658, -20.465277], [-47.401325, -20.46514]] }, { "n": "Variedades", "d": "", "p": [[-47.4023, -20.46469], [-47.402214, -20.4648], [-47.402099, -20.464943], [-47.402025, -20.465065], [-47.401898, -20.465042], [-47.40177, -20.464978], [-47.40153, -20.46491], [-47.401467, -20.46485], [-47.40153, -20.464698], [-47.401643, -20.46448], [-47.401793, -20.464231], [-47.4023, -20.46469]] }, { "n": "Genetica Carlos e 2026", "d": "", "p": [[-47.403716, -20.46598], [-47.403825, -20.465905], [-47.403962, -20.465797], [-47.404112, -20.465681], [-47.404257, -20.465576], [-47.404362, -20.46549], [-47.404501, -20.465389], [-47.404524, -20.465368], [-47.404564, -20.465582], [-47.404512, -20.465688], [-47.404484, -20.465812], [-47.404489, -20.465886], [-47.404505, -20.465907], [-47.4043, -20.466074], [-47.404263, -20.466105], [-47.404255, -20.466127], [-47.404189, -20.466186], [-47.404039, -20.466298], [-47.40396, -20.466363], [-47.403925, -20.466363], [-47.403716, -20.46598]] }, { "n": "39 itens (variedades)", "d": "", "p": [[-47.404008, -20.469692], [-47.403908, -20.469763], [-47.403827, -20.469799], [-47.403537, -20.469261], [-47.403822, -20.469033], [-47.404123, -20.469584], [-47.404008, -20.469692]] }, { "n": "Catucai 2SL - VIVIFUL", "d": "", "p": [[-47.404456, -20.470194], [-47.404157, -20.469644], [-47.404438, -20.469417], [-47.40477, -20.469945], [-47.404456, -20.470194]] }, { "n": "Espacamento x variedades novas", "d": "", "p": [[-47.405263, -20.470128], [-47.405234, -20.470198], [-47.4052, -20.470238], [-47.405177, -20.470296], [-47.405126, -20.470391], [-47.405099, -20.470426], [-47.405042, -20.470493], [-47.405033, -20.470502], [-47.404887, -20.470232], [-47.404768, -20.470004], [-47.404909, -20.469885], [-47.405015, -20.469806], [-47.405063, -20.469758], [-47.405263, -20.470128]] }, { "n": "120 Itens", "d": "", "p": [[-47.406246, -20.471265], [-47.406197, -20.471322], [-47.406129, -20.471382], [-47.406051, -20.471325], [-47.405986, -20.471286], [-47.405896, -20.471267], [-47.405846, -20.471268], [-47.405751, -20.471268], [-47.405726, -20.471246], [-47.405699, -20.471245], [-47.405662, -20.471232], [-47.405635, -20.471228], [-47.405595, -20.47121], [-47.405578, -20.471177], [-47.4055, -20.471129], [-47.405443, -20.47108], [-47.405376, -20.471052], [-47.405229, -20.470948], [-47.405357, -20.470785], [-47.406246, -20.471265]] }, { "n": "Esterco no sulco", "d": "", "p": [[-47.406738, -20.471909], [-47.40613, -20.471424], [-47.406166, -20.471385], [-47.406263, -20.47147], [-47.40635, -20.471536], [-47.406438, -20.471609], [-47.406523, -20.471674], [-47.40663, -20.471762], [-47.406702, -20.471826], [-47.406775, -20.471885], [-47.406738, -20.471909]] }, { "n": "N Podadas", "d": "", "p": [[-47.40693, -20.470839], [-47.406846, -20.470961], [-47.406718, -20.471169], [-47.406621, -20.471431], [-47.406431, -20.471288], [-47.406343, -20.471244], [-47.406129, -20.471151], [-47.406151, -20.471084], [-47.406195, -20.471046], [-47.406378, -20.470928], [-47.406557, -20.470785], [-47.406696, -20.470591], [-47.40674, -20.47055], [-47.407023, -20.470657], [-47.40693, -20.470839]] }, { "n": "Clones", "d": "", "p": [[-47.406949, -20.471652], [-47.406895, -20.471637], [-47.406823, -20.471597], [-47.406698, -20.471511], [-47.406649, -20.47143], [-47.406706, -20.471268], [-47.406753, -20.471167], [-47.406785, -20.471117], [-47.406833, -20.471259], [-47.406888, -20.471407], [-47.406999, -20.471612], [-47.406949, -20.471652]] }, { "n": "37 itens", "d": "", "p": [[-47.40712, -20.471324], [-47.407076, -20.471431], [-47.407056, -20.471528], [-47.407006, -20.471602], [-47.406994, -20.471582], [-47.406966, -20.471519], [-47.406921, -20.471448], [-47.406865, -20.471324], [-47.406791, -20.471108], [-47.406832, -20.47103], [-47.406941, -20.470891], [-47.40702, -20.470712], [-47.40709, -20.47053], [-47.407119, -20.47053], [-47.407111, -20.470942], [-47.407194, -20.471242], [-47.40712, -20.471324]] }, { "n": "genetica nacional", "d": "", "p": [[-47.407915, -20.470593], [-47.407833, -20.470597], [-47.407754, -20.470604], [-47.40767, -20.470577], [-47.407663, -20.470206], [-47.407734, -20.469944], [-47.407841, -20.469682], [-47.407989, -20.469372], [-47.408022, -20.469311], [-47.408241, -20.469445], [-47.408127, -20.469664], [-47.407989, -20.469994], [-47.407907, -20.470304], [-47.407902, -20.470477], [-47.407915, -20.470593]] }, { "n": "Mata bezerro", "d": "", "p": [[-47.408266, -20.468754], [-47.408063, -20.469012], [-47.40793, -20.469185], [-47.407858, -20.46915], [-47.407816, -20.469108], [-47.407842, -20.468976], [-47.407887, -20.468832], [-47.407951, -20.468705], [-47.408003, -20.468649], [-47.408103, -20.468643], [-47.408166, -20.46866], [-47.408219, -20.468705], [-47.408266, -20.468754]] }, { "n": "Clones", "d": "", "p": [[-47.407164, -20.47277], [-47.407109, -20.472785], [-47.407045, -20.472794], [-47.407004, -20.472807], [-47.407001, -20.472605], [-47.40701, -20.47246], [-47.407003, -20.472301], [-47.407112, -20.47253], [-47.407164, -20.47277]] }, { "n": "Espacamento x variedades", "d": "", "p": [[-47.407826, -20.472552], [-47.407769, -20.472583], [-47.407698, -20.472606], [-47.407615, -20.472635], [-47.407545, -20.472391], [-47.407455, -20.47202], [-47.40737, -20.471766], [-47.407263, -20.47153], [-47.407193, -20.471404], [-47.407153, -20.471331], [-47.407224, -20.471257], [-47.407301, -20.471241], [-47.407333, -20.47122], [-47.407454, -20.47144], [-47.40754, -20.471602], [-47.407611, -20.471717], [-47.407826, -20.472552]] }, { "n": "Clones", "d": "", "p": [[-47.407481, -20.473592], [-47.407461, -20.473503], [-47.407529, -20.473295], [-47.407525, -20.473213], [-47.407546, -20.473201], [-47.40752, -20.473095], [-47.407542, -20.47307], [-47.407652, -20.473504], [-47.407732, -20.473812], [-47.407481, -20.473592]] }, { "n": "Nacional IAC", "d": "", "p": [[-47.407826, -20.473247], [-47.407972, -20.473776], [-47.40804, -20.474098], [-47.407998, -20.474087], [-47.407901, -20.473997], [-47.407748, -20.473829], [-47.407616, -20.4733], [-47.407826, -20.473247]] }, { "n": "Clones carlos", "d": "", "p": [[-47.407831, -20.473256], [-47.407955, -20.47321], [-47.407962, -20.473246], [-47.408064, -20.473586], [-47.408156, -20.473982], [-47.408108, -20.474058], [-47.408052, -20.474098], [-47.407831, -20.473256]] }, { "n": "Kaizen", "d": "", "p": [[-47.408753, -20.472183], [-47.408916, -20.472548], [-47.409053, -20.472791], [-47.409024, -20.472829], [-47.408991, -20.472871], [-47.408953, -20.472912], [-47.408879, -20.472824], [-47.408792, -20.472679], [-47.408725, -20.472534], [-47.408655, -20.472385], [-47.408603, -20.472241], [-47.408753, -20.472183]] }], "pts": [{ "n": "Wirschat Adulto", "d": "", "c": [-47.403976, -20.465481] }, { "n": "Plant health", "d": "", "c": [-47.404731, -20.469642] }, { "n": "genetica seca e irrigada", "d": "", "c": [-47.407716, -20.471813] }, { "n": "SEM FOLIARES NUTRICIONAIS", "d": "", "c": [-47.410208, -20.471228] }, { "n": "SEM ADUBACAO", "d": "", "c": [-47.41021, -20.471391] }, { "n": "SEM INSETICIDA", "d": "", "c": [-47.410203, -20.471535] }, { "n": "SEM FUNGICIDA", "d": "", "c": [-47.410186, -20.471698] }, { "n": "SEM FERTIRRIGACAO", "d": "", "c": [-47.410179, -20.471842] }, { "n": "SEM ADUBACAO ORGANICA", "d": "", "c": [-47.410163, -20.472041] }, { "n": "SEM RESTICAO", "d": "", "c": [-47.410138, -20.472249] }, { "n": "Genetica mata bezerro", "d": "", "c": [-47.408016, -20.468902] }, { "n": "Catuai 2SL - VIVIFUL", "d": "", "c": [-47.404504, -20.469871] }, { "n": "39 Itens", "d": "", "c": [-47.403808, -20.469447] }, { "n": "Genetica Carlos", "d": "", "c": [-47.404175, -20.465948] }] }
+  );
+  const nnome = (x) => norm(x).replace(/[^A-Z0-9]/g, "");
+  const mapaAtual = () => S.mapa || MAPA_PADRAO;
+  const fdist = (m) => m < 1e3 ? Math.round(m) + " m" : (m / 1e3).toFixed(2).replace(".", ",") + " km";
+  let MP = null, gpsId = null;
   let mstack = [];
   let tt;
   const locked = async () => !await pedirSenha2();
@@ -2773,7 +3369,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }).catch(() => {
     });
   }
-  window.__PROCAFE__ = { montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, lerXlsx: lerXlsx2, detectarAval: detectarAval2, detectarFicha: detectarFicha2, inflateRaw: inflateRaw2, get S() {
+  window.__PROCAFE__ = { kmlParaMapa: kmlParaMapa2, montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, lerXlsx: lerXlsx2, detectarAval: detectarAval2, detectarFicha: detectarFicha2, inflateRaw: inflateRaw2, get S() {
     return S;
   } };
 }
