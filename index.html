@@ -1544,7 +1544,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (!c) return [];
       return c.textContent.trim().split(/\s+/).map((s) => s.split(",").map(Number)).filter((a) => isFinite(a[0]) && isFinite(a[1])).map((a) => [Math.round(a[0] * 1e7) / 1e7, Math.round(a[1] * 1e7) / 1e7]);
     };
-    const m = { nome: "", limite: null, talhoes: [], exps: [], pts: [] };
+    const m = { nome: "", limite: null, talhoes: [], exps: [], pts: [], vias: [] };
     const dn = T(d, "Document")[0];
     if (dn) {
       const n = filho(dn, "name");
@@ -1552,7 +1552,12 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     T(d, "Placemark").forEach((pm) => {
       const a = filho(pm, "name"), b = filho(pm, "description"), nome = a ? a.textContent.trim() : "", desc = b ? limpa(b.textContent) : "";
-      const pols = T(pm, "Polygon").map((p) => coords(T(p, "outerBoundaryIs")[0] || p)).filter((c) => c.length >= 3), pt = T(pm, "Point")[0];
+      const pols = T(pm, "Polygon").map((p) => coords(T(p, "outerBoundaryIs")[0] || p)).filter((c) => c.length >= 3), pt = T(pm, "Point")[0], ln = T(pm, "LineString")[0];
+      if (!pols.length && ln) {
+        const c = coords(ln);
+        if (c.length >= 2) m.vias.push({ id: uid(), n: nome || "Carreador", d: desc, p: c });
+        return;
+      }
       if (pols.length) {
         let p = pols[0];
         if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
@@ -1580,12 +1585,13 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(m.nome)}</name>
 <Style id="lim"><LineStyle><color>ff2a4314</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
 <Style id="tal"><LineStyle><color>ff4f7d2e</color><width>1.5</width></LineStyle><PolyStyle><color>334f7d2e</color></PolyStyle></Style>
-<Style id="exp"><LineStyle><color>ff2828c6</color><width>2</width></LineStyle><PolyStyle><color>552828c6</color></PolyStyle></Style>
+<Style id="via"><LineStyle><color>ff7ea9c8</color><width>4</width></LineStyle></Style><Style id="exp"><LineStyle><color>ff2828c6</color><width>2</width></LineStyle><PolyStyle><color>552828c6</color></PolyStyle></Style>
 ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name>Talhões</name>${m.talhoes.map((t) => pm(t.n, t.d, pol(t.p), "tal")).join("")}</Folder>
-<Folder><name>Ensaios</name>${m.exps.map((t) => pm(t.n, t.d, pol(t.p), "exp")).join("")}</Folder><Folder><name>Pontos</name>${m.pts.map((t) => pm(t.n, t.d, `<Point><coordinates>${t.c[0]},${t.c[1]},0</coordinates></Point>`)).join("")}</Folder></Document></kml>`;
+<Folder><name>Ensaios</name>${m.exps.map((t) => pm(t.n, t.d, pol(t.p), "exp")).join("")}</Folder><Folder><name>Carreadores</name>${(m.vias || []).map((t) => pm(t.n, t.d, `<LineString><tessellate>1</tessellate><coordinates>${t.p.map((c) => c[0] + "," + c[1] + ",0").join(" ")}</coordinates></LineString>`, "via")).join("")}</Folder><Folder><name>Pontos</name>${m.pts.map((t) => pm(t.n, t.d, `<Point><coordinates>${t.c[0]},${t.c[1]},0</coordinates></Point>`)).join("")}</Folder></Document></kml>`;
   }, mapaAtual2 = function() {
     const m = S.mapa || MAPA_PADRAO;
-    ["talhoes", "exps", "pts"].forEach((k) => (m[k] || []).forEach((x, i) => {
+    if (!m.vias) m.vias = [];
+    ["talhoes", "exps", "pts", "vias"].forEach((k) => (m[k] || []).forEach((x, i) => {
       if (!x.id) x.id = k[0] + i;
     }));
     return m;
@@ -1650,7 +1656,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     return [cx / (3 * A2), cy / (3 * A2)];
   }, prepMapa2 = function(m, base) {
     const all = [];
-    (m.limite ? [m.limite] : []).concat(m.talhoes.map((t) => t.p), m.exps.map((e) => e.p)).forEach((p) => p.forEach((c) => all.push(c)));
+    (m.limite ? [m.limite] : []).concat(m.talhoes.map((t) => t.p), m.exps.map((e) => e.p), (m.vias || []).map((v) => v.p)).forEach((p) => p.forEach((c) => all.push(c)));
     m.pts.forEach((p) => all.push(p.c));
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     all.forEach((c) => {
@@ -1685,6 +1691,10 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       lim: m.limite ? { id: "__lim", n: "Limite da fazenda", tipo: "limite", p: m.limite, src: { p: m.limite }, q: m.limite.map(P), c: centroide2(m.limite.map(P)), larg: 0 } : null,
       tal: m.talhoes.map((t) => mk(t, "talhao")),
       exp: m.exps.map((e) => mk(e, "exp")),
+      vias: (m.vias || []).map((v) => {
+        const q = v.p.map(P);
+        return Object.assign({}, v, { src: v, q, c: q[Math.floor(q.length / 2)], larg: 0, tipo: "via" });
+      }),
       pts: m.pts.map((p) => Object.assign({}, p, { src: p, c: P(p.c), tipo: "ponto" })),
       box: [P([x0, y1]), P([x1, y0])]
     };
@@ -1739,6 +1749,176 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) L.push(TILE(z, x, y));
     });
     return L;
+  }, gradeRotas2 = function(G) {
+    if (G.grade) return G.grade;
+    const c = 3, b = G.box, x0 = b[0][0] - 60, y0 = b[0][1] - 60, nx = Math.ceil((b[1][0] - b[0][0] + 120) / c), ny = Math.ceil((b[1][1] - b[0][1] + 120) / c);
+    const cost = new Uint8Array(nx * ny).fill(G.lim ? 6 : 2);
+    const fillPoly = (q, v, dest) => {
+      let ya = 1e9, yb = -1e9;
+      q.forEach((p) => {
+        ya = Math.min(ya, p[1]);
+        yb = Math.max(yb, p[1]);
+      });
+      const ja = Math.max(0, Math.floor((ya - y0) / c)), jb = Math.min(ny - 1, Math.ceil((yb - y0) / c));
+      for (let j = ja; j <= jb; j++) {
+        const y = y0 + (j + 0.5) * c, xs = [];
+        for (let i = 0, k = q.length - 1; i < q.length; k = i++) {
+          const a = q[i], bb = q[k];
+          if (a[1] > y !== bb[1] > y) xs.push(a[0] + (y - a[1]) * (bb[0] - a[0]) / (bb[1] - a[1]));
+        }
+        xs.sort((u, w) => u - w);
+        for (let t = 0; t + 1 < xs.length; t += 2) {
+          const ia = Math.max(0, Math.ceil((xs[t] - x0) / c - 0.5)), ib = Math.min(nx - 1, Math.floor((xs[t + 1] - x0) / c - 0.5));
+          for (let i = ia; i <= ib; i++) dest[j * nx + i] = v;
+        }
+      }
+    };
+    if (G.lim) fillPoly(G.lim.q, 2, cost);
+    G.tal.concat(G.exp).forEach((f) => fillPoly(f.q, 25, cost));
+    G.vias.forEach((v) => {
+      for (let k = 0; k + 1 < v.q.length; k++) {
+        const a = v.q[k], bb = v.q[k + 1], L = Math.hypot(bb[0] - a[0], bb[1] - a[1]), n = Math.max(1, Math.ceil(L / (c / 2)));
+        for (let t = 0; t <= n; t++) {
+          const x = a[0] + (bb[0] - a[0]) * t / n, y = a[1] + (bb[1] - a[1]) * t / n, i = Math.floor((x - x0) / c), j = Math.floor((y - y0) / c);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const ii = i + di, jj = j + dj;
+            if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) cost[jj * nx + ii] = 1;
+          }
+        }
+      }
+    });
+    return G.grade = { c, x0, y0, nx, ny, cost, fillPoly };
+  }, simplifica2 = function(p, eps) {
+    if (p.length < 3) return p;
+    const keep = new Uint8Array(p.length);
+    keep[0] = keep[p.length - 1] = 1;
+    const st = [[0, p.length - 1]];
+    while (st.length) {
+      const ab = st.pop(), a = ab[0], b = ab[1], A2 = p[a], B = p[b], L = Math.hypot(B[0] - A2[0], B[1] - A2[1]) || 1e-9;
+      let md = 0, mi = -1;
+      for (let i = a + 1; i < b; i++) {
+        const d = Math.abs((B[0] - A2[0]) * (A2[1] - p[i][1]) - (A2[0] - p[i][0]) * (B[1] - A2[1])) / L;
+        if (d > md) {
+          md = d;
+          mi = i;
+        }
+      }
+      if (md > eps) {
+        keep[mi] = 1;
+        st.push([a, mi], [mi, b]);
+      }
+    }
+    return p.filter((_, i) => keep[i]);
+  }, calcRota2 = function(G, de, alvo) {
+    const g = gradeRotas2(G), c = g.c, x0 = g.x0, y0 = g.y0, nx = g.nx, ny = g.ny, cost = g.cost, N = nx * ny;
+    const idx2 = (p) => {
+      const i = Math.max(0, Math.min(nx - 1, Math.floor((p[0] - x0) / c))), j = Math.max(0, Math.min(ny - 1, Math.floor((p[1] - y0) / c)));
+      return j * nx + i;
+    };
+    const goal = new Uint8Array(N);
+    if (alvo.q && alvo.tipo !== "via") g.fillPoly(alvo.q, 1, goal);
+    else if (alvo.q) alvo.q.forEach((p) => goal[idx2(p)] = 1);
+    goal[idx2(alvo.c)] = 1;
+    const s = idx2(de), gs = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), fe = new Uint8Array(N);
+    gs[s] = 0;
+    const tx = alvo.c[0], ty = alvo.c[1];
+    let hk = new Float32Array(4096), hv = new Int32Array(4096), hn = 0;
+    const push = (k, v) => {
+      if (hn >= hk.length) {
+        const a = new Float32Array(hk.length * 2);
+        a.set(hk);
+        hk = a;
+        const b = new Int32Array(hv.length * 2);
+        b.set(hv);
+        hv = b;
+      }
+      let i = hn++;
+      while (i > 0) {
+        const p = i - 1 >> 1;
+        if (hk[p] <= k) break;
+        hk[i] = hk[p];
+        hv[i] = hv[p];
+        i = p;
+      }
+      hk[i] = k;
+      hv[i] = v;
+    };
+    const pop = () => {
+      const v = hv[0];
+      hn--;
+      const k = hk[hn], vv = hv[hn];
+      let i = 0;
+      for (; ; ) {
+        let l = 2 * i + 1;
+        if (l >= hn) break;
+        if (l + 1 < hn && hk[l + 1] < hk[l]) l++;
+        if (hk[l] >= k) break;
+        hk[i] = hk[l];
+        hv[i] = hv[l];
+        i = l;
+      }
+      hk[i] = k;
+      hv[i] = vv;
+      return v;
+    };
+    const H = (v) => {
+      const i = v % nx, j = (v - i) / nx;
+      return Math.hypot(x0 + (i + 0.5) * c - tx, y0 + (j + 0.5) * c - ty) / c;
+    };
+    const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+    push(H(s), s);
+    let fim = -1;
+    while (hn) {
+      const v = pop();
+      if (fe[v]) continue;
+      fe[v] = 1;
+      if (goal[v]) {
+        fim = v;
+        break;
+      }
+      const i = v % nx, j = (v - i) / nx;
+      for (let k = 0; k < 8; k++) {
+        const d = D[k], ii = i + d[0], jj = j + d[1];
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const w = jj * nx + ii;
+        if (fe[w]) continue;
+        const ng = gs[v] + d[2] * (cost[v] + cost[w]) / 2;
+        if (ng < gs[w]) {
+          gs[w] = ng;
+          from[w] = v;
+          push(ng + H(w), w);
+        }
+      }
+    }
+    if (fim < 0) return null;
+    const pts = [];
+    for (let v = fim; v >= 0; v = from[v]) {
+      const i = v % nx, j = (v - i) / nx;
+      pts.push([x0 + (i + 0.5) * c, y0 + (j + 0.5) * c]);
+      if (v === s) break;
+    }
+    pts.reverse();
+    pts[0] = de;
+    return simplifica2(pts, 2.5);
+  }, distSeg2 = function(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
+  }, andamento2 = function(r, eu) {
+    let bi = 0, bd = 1e9;
+    for (let k = 0; k + 1 < r.length; k++) {
+      const d = distSeg2(eu, r[k], r[k + 1]);
+      if (d < bd) {
+        bd = d;
+        bi = k;
+      }
+    }
+    let nx = Math.min(bi + 1, r.length - 1);
+    if (nx < r.length - 1 && Math.hypot(r[nx][0] - eu[0], r[nx][1] - eu[1]) < 7) nx++;
+    let rest = Math.hypot(r[nx][0] - eu[0], r[nx][1] - eu[1]);
+    for (let k = nx; k + 1 < r.length; k++) rest += Math.hypot(r[k + 1][0] - r[k][0], r[k + 1][1] - r[k][1]);
+    return { desvio: bd, rest, prox: r[nx], trecho: Math.hypot(r[nx][0] - eu[0], r[nx][1] - eu[1]) };
   }, pararGps2 = function() {
     if (gpsId != null) {
       try {
@@ -1753,7 +1933,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     const st = MP;
     st.sat = !!S.mapaSat;
     $("#app").innerHTML = `<div class="entry">${top2(st.edit ? "Editando o mapa" : "Mapa da fazenda", st.edit ? "As mudanças só valem ao salvar" : M0.nome || "", true, st.edit ? "" : '<button id="m-li">Lista</button>')}
-  ${st.edit ? `<div class="chips medit"><button class="pri" id="e-ok">Salvar mapa</button><button id="e-area">+ Área</button><button id="e-pto">+ Ponto</button><button id="e-nome">Nome do mapa</button><button class="dang" id="e-x">Descartar</button></div>` : ""}
+  ${st.edit ? `<div class="chips medit"><button class="pri" id="e-ok">Salvar mapa</button><button id="e-area">+ Área</button><button id="e-via">+ Carreador</button><button id="e-pto">+ Ponto</button><button id="e-nome">Nome do mapa</button><button class="dang" id="e-x">Descartar</button></div>` : ""}
   <div class="mapw" id="mapw"><canvas id="mc"></canvas><div class="mgps" id="mgps"></div>
   <div class="mbt"><button id="m-in" aria-label="Aproximar">+</button><button id="m-out" aria-label="Afastar">−</button><button id="m-eu" aria-label="Minha posição">◎</button><button id="m-fit" aria-label="Ver fazenda inteira">▢</button><button id="m-sat" class="${st.sat ? "on" : ""}" aria-label="Satélite" style="font-size:13px;font-weight:800">SAT</button></div>
   <div class="mleg"${st.edit ? ' style="display:none"' : ""}>${st.sat ? "" : '<span><i class="lg1"></i>Experimento no app</span><span><i class="lg2"></i>Outros ensaios</span><span><i class="lg3"></i>Talhões</span>'}${st.sat ? '<span class="mut" style="font-size:11px">Imagem © Esri, Maxar, Earthstar Geographics</span>' : ""}</div></div><div id="msh"></div></div>`;
@@ -1875,6 +2055,18 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
         ctx.strokeStyle = st.sat && !e.cor && !app ? "#ff6b6b" : st.sat && app && !e.cor ? "#ffd54f" : cor[1];
         ctx.stroke();
       });
+      g.vias.forEach((v) => {
+        ctx.beginPath();
+        v.q.forEach((p, i) => {
+          const t = tela(p);
+          i ? ctx.lineTo(t[0], t[1]) : ctx.moveTo(t[0], t[1]);
+        });
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = st.sel === v ? 7 : 4.5;
+        ctx.strokeStyle = st.sat ? "rgba(255,224,130,.9)" : "#c8a27a";
+        ctx.stroke();
+      });
       const ocup = [], cabe = (t, x, y, font) => {
         ctx.font = font;
         const w = ctx.measureText(t).width + 6, h = 15, r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
@@ -1908,8 +2100,9 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
         if (cabe(p.n, t[0], t[1] - 11, f)) rot(p.n, t[0], t[1] - 11, f);
       });
       if (st.edit && st.sel && st.sel.q) {
-        const q = st.sel.q;
+        const q = st.sel.q, ab = st.sel.tipo === "via";
         q.forEach((p, i) => {
+          if (ab && i === q.length - 1) return;
           const a = tela(p), b = tela(q[(i + 1) % q.length]);
           ctx.beginPath();
           ctx.rect((a[0] + b[0]) / 2 - 4, (a[1] + b[1]) / 2 - 4, 8, 8);
@@ -1937,7 +2130,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
           const t = tela(p);
           i ? ctx.lineTo(t[0], t[1]) : ctx.moveTo(t[0], t[1]);
         });
-        if (q.length > 2) ctx.closePath();
+        if (q.length > 2 && st.des.tipo === "area") ctx.closePath();
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = "#ff9800";
         ctx.setLineDash([7, 5]);
@@ -1953,7 +2146,22 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       }
       if (st.eu) {
         const t = tela(st.eu);
-        if (st.alvo && !st.edit) {
+        if (st.alvo && !st.edit && st.rota) {
+          const an = andamento2(st.rota, st.eu), r = [st.eu].concat(st.rota.slice(st.rota.indexOf(an.prox)));
+          ctx.beginPath();
+          r.forEach((p, i) => {
+            const q = tela(p);
+            i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+          });
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = "rgba(255,255,255,.9)";
+          ctx.stroke();
+          ctx.lineWidth = 5.5;
+          ctx.strokeStyle = "#1e88e5";
+          ctx.stroke();
+        } else if (st.alvo && !st.edit) {
           const a = tela(st.alvo.c);
           ctx.setLineDash([6, 5]);
           ctx.beginPath();
@@ -2074,7 +2282,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
           return;
         }
         q.forEach((v, i) => {
-          if (arr) return;
+          if (arr || st.sel.tipo === "via" && i === q.length - 1) return;
           const a = tela(v), b = tela(q[(i + 1) % q.length]);
           if (Math.hypot((a[0] + b[0]) / 2 - p[0], (a[1] + b[1]) / 2 - p[1]) < 16) {
             st.sel.src.p.splice(i + 1, 0, G().I(mundo(p[0], p[1])));
@@ -2155,6 +2363,14 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       let f = null;
       const pp = g.pts.map((p) => ({ p, d: Math.hypot((p.c[0] - w[0]) * st.s, (p.c[1] - w[1]) * st.s) })).filter((o) => o.d < 18).sort((a, b) => a.d - b.d)[0];
       if (pp) f = pp.p;
+      if (!f) {
+        const vv = g.vias.map((v) => {
+          let d = 1e9;
+          for (let k = 0; k + 1 < v.q.length; k++) d = Math.min(d, distSeg2(w, v.q[k], v.q[k + 1]));
+          return { v, d: d * st.s };
+        }).filter((o) => o.d < 14).sort((a, b) => a.d - b.d)[0];
+        if (vv) f = vv.v;
+      }
       if (!f) f = g.exp.filter((e) => dentro2(w, e.q)).sort((a, b) => a.larg - b.larg)[0] || g.tal.find((t) => dentro2(w, t.q)) || (st.edit && g.lim && dentro2(w, g.lim.q) ? g.lim : null);
       st.sel = f;
       st.selV = -1;
@@ -2199,6 +2415,12 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       };
       $("#e-pto").onclick = () => {
         st.des = { tipo: "ponto", pts: [] };
+        st.sel = null;
+        ficha();
+        pedir();
+      };
+      $("#e-via").onclick = () => {
+        st.des = { tipo: "via", pts: [], auto: false };
         st.sel = null;
         ficha();
         pedir();
@@ -2268,10 +2490,10 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       const el = $("#msh");
       if (!el) return;
       if (st.des) {
-        const ar2 = st.des.tipo === "area", n = st.des.pts.length;
-        el.innerHTML = `<div class="msheet"><h3 style="margin:0 0 4px;font-size:17px">${ar2 ? "Nova área" : "Novo ponto"}</h3><p style="margin:0 0 8px;font-size:14px;color:var(--mute)">${ar2 ? "Toque no mapa em cada canto da área, ou use o GPS andando pelo contorno." : "Toque no mapa onde fica o ponto, ou use a sua posição."} ${ar2 ? n + " ponto(s) marcados." : ""}</p>
+        const via = st.des.tipo === "via", ar2 = st.des.tipo === "area" || via, n = st.des.pts.length;
+        el.innerHTML = `<div class="msheet"><h3 style="margin:0 0 4px;font-size:17px">${via ? "Novo carreador / estrada" : ar2 ? "Nova área" : "Novo ponto"}</h3><p style="margin:0 0 8px;font-size:14px;color:var(--mute)">${via ? "Toque no mapa ao longo do carreador, ou use “Gravar caminhando” e percorra o caminho a pé ou de carro." : ar2 ? "Toque no mapa em cada canto da área, ou use o GPS andando pelo contorno." : "Toque no mapa onde fica o ponto, ou use a sua posição."} ${ar2 ? n + " ponto(s) marcados." : ""}</p>
    <div class="grid2"><button id="d-gps">Marcar minha posição</button>${ar2 ? `<button id="d-auto" class="${st.des.auto ? "pri" : ""}">${st.des.auto ? "Gravando… (parar)" : "Gravar caminhando"}</button><button id="d-und"${n ? "" : " disabled"}>Desfazer ponto</button>` : ""}
-   <button class="ghost" id="d-x">Cancelar</button><button class="pri" id="d-ok"${(ar2 ? n >= 3 : n === 1) ? "" : " disabled"}>Concluir</button></div></div>`;
+   <button class="ghost" id="d-x">Cancelar</button><button class="pri" id="d-ok"${(via ? n >= 2 : ar2 ? n >= 3 : n === 1) ? "" : " disabled"}>Concluir</button></div></div>`;
         $("#d-x").onclick = () => {
           st.des = null;
           ficha();
@@ -2299,7 +2521,10 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
         };
         $("#d-ok").onclick = () => {
           const w = st.work, id = uid();
-          if (ar2) w.exps.push({ id, n: "Nova área", d: "", p: st.des.pts.slice() });
+          if (via) {
+            w.vias = w.vias || [];
+            w.vias.push({ id, n: "Carreador", d: "", p: st.des.pts.slice() });
+          } else if (ar2) w.exps.push({ id, n: "Nova área", d: "", p: st.des.pts.slice() });
           else w.pts.push({ id, n: "Novo ponto", d: "", c: st.des.pts[0] });
           st.des = null;
           reprep();
@@ -2318,8 +2543,13 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       const ex = expDeArea2(f);
       let dist = "";
       if (st.eu) {
-        const dx = f.c[0] - st.eu[0], dy = f.c[1] - st.eu[1], r = rumo2(dx, dy), dd = Math.hypot(dx, dy);
-        dist = f.q && dentro2(st.eu, f.q) ? "<b>Você está aqui dentro</b>" : `<span class="seta" style="transform:rotate(${Math.round(r.ang)}deg)">↑</span> <b>${fdist(dd)}</b> para ${r.txt}`;
+        const dx = f.c[0] - st.eu[0], dy = f.c[1] - st.eu[1], r = rumo2(dx, dy), dd = Math.hypot(dx, dy), guia = st.alvo && st.alvo.id === f.id;
+        if (f.q && f.tipo !== "via" && dentro2(st.eu, f.q)) dist = "<b>Você chegou: está aqui dentro</b>";
+        else if (guia && st.calc) dist = "Calculando o caminho pelos carreadores…";
+        else if (guia && st.rota) {
+          const a = andamento2(st.rota, st.eu), rr = rumo2(a.prox[0] - st.eu[0], a.prox[1] - st.eu[1]);
+          dist = `Pelos carreadores: <b>${fdist(a.rest)}</b> (≈ ${Math.max(1, Math.round(a.rest / 70))} min a pé)<br><span class="seta" style="transform:rotate(${Math.round(rr.ang)}deg)">↑</span> siga para <b>${rr.txt}</b> por ${fdist(a.trecho)}`;
+        } else dist = `<span class="seta" style="transform:rotate(${Math.round(r.ang)}deg)">↑</span> <b>${fdist(dd)}</b> em linha reta para ${r.txt}`;
       }
       const ar = f.q ? areaM2(f.q) : 0;
       el.innerHTML = `<div class="msheet"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 2px;font-size:18px">${esc(f.n)}</h3>
@@ -2334,9 +2564,12 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       $("#ms-ir").onclick = () => {
         if (st.alvo && st.alvo.id === f.id) {
           st.alvo = null;
+          st.rota = null;
         } else {
           st.alvo = f;
+          st.rota = null;
           if (!st.eu) toast2("O caminho aparece quando o GPS pegar sinal");
+          else guiar();
         }
         ficha();
         pedir();
@@ -2350,12 +2583,12 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     function fichaEdicao(f, el) {
       const lim2 = f.tipo === "limite", src = f.src;
       el.innerHTML = `<div class="msheet"><div class="grid2">${lim2 ? '<div style="grid-column:1/-1"><b>Limite da fazenda</b></div>' : `<div><label>Nome</label><input id="f-n" value="${esc(f.n)}"></div>
-   <div><label>Tipo</label><select id="f-t"${f.tipo === "ponto" ? " disabled" : ""}><option value="talhao"${f.tipo === "talhao" ? " selected" : ""}>Talhão</option><option value="exp"${f.tipo === "exp" ? " selected" : ""}>Área de ensaio</option>${f.tipo === "ponto" ? "<option selected>Ponto</option>" : ""}</select></div>`}</div>
+   <div><label>Tipo</label><select id="f-t"${f.tipo === "ponto" || f.tipo === "via" ? " disabled" : ""}>${f.tipo === "via" ? "<option selected>Carreador / estrada</option>" : ""}<option value="talhao"${f.tipo === "talhao" ? " selected" : ""}>Talhão</option><option value="exp"${f.tipo === "exp" ? " selected" : ""}>Área de ensaio</option>${f.tipo === "ponto" ? "<option selected>Ponto</option>" : ""}</select></div>`}</div>
    ${lim2 ? "" : `<label>Descrição</label><textarea id="f-d" rows="2">${esc(f.d || "")}</textarea>`}
    ${f.tipo === "exp" ? `<div class="grid2"><div><label>Experimento do app</label><select id="f-ex"><option value="">Automático (pelo nome)</option><option value="-"${src.ex === "-" ? " selected" : ""}>Nenhum</option>${S.experimentos.map((x) => `<option value="${esc(x.id)}"${src.ex === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></div>
    <div><label>Cor</label><select id="f-c"><option value="">Padrão</option>${Object.keys(CORES).map((k) => `<option value="${k}"${src.cor === k ? " selected" : ""}>${k}</option>`).join("")}</select></div></div>` : ""}
-   ${f.q ? `<p style="font-size:13px;color:var(--mute);margin:6px 0">${f.q.length} cantos · ${(areaM2(f.q) / 1e4).toFixed(2).replace(".", ",")} ha${st.selV >= 0 ? " · canto " + (st.selV + 1) + " selecionado" : ""}</p>` : ""}
-   <div class="grid2" style="margin-top:6px">${f.q && st.selV >= 0 ? `<button id="f-dv"${f.q.length <= 3 ? " disabled" : ""}>Apagar canto</button>` : ""}${f.q && st.selV >= 0 ? '<button id="f-mv">Canto na minha posição</button>' : ""}
+   ${f.q ? `<p style="font-size:13px;color:var(--mute);margin:6px 0">${f.q.length} ${f.tipo === "via" ? "pontos · " + fdist(f.q.reduce((s, p, i) => i ? s + Math.hypot(p[0] - f.q[i - 1][0], p[1] - f.q[i - 1][1]) : 0, 0)) : "cantos · " + (areaM2(f.q) / 1e4).toFixed(2).replace(".", ",") + " ha"}${st.selV >= 0 ? " · canto " + (st.selV + 1) + " selecionado" : ""}</p>` : ""}
+   <div class="grid2" style="margin-top:6px">${f.q && st.selV >= 0 ? `<button id="f-dv"${f.q.length <= (f.tipo === "via" ? 2 : 3) ? " disabled" : ""}>Apagar canto</button>` : ""}${f.q && st.selV >= 0 ? '<button id="f-mv">Canto na minha posição</button>' : ""}
    ${f.tipo === "ponto" ? '<button id="f-mp">Mover para minha posição</button>' : ""}${lim2 ? "" : '<button class="dang" id="f-del">Excluir</button>'}<button class="pri" id="f-ok">Pronto</button></div></div>`;
       const ap = () => {
         const n = $("#f-n"), d = $("#f-d"), ex = $("#f-ex"), c = $("#f-c"), t = $("#f-t");
@@ -2363,7 +2596,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
         if (d) src.d = d.value.trim();
         if (ex) src.ex = ex.value || void 0;
         if (c) src.cor = c.value || void 0;
-        if (t && f.tipo !== "ponto" && t.value !== f.tipo) {
+        if (t && f.tipo !== "ponto" && f.tipo !== "via" && t.value !== f.tipo) {
           const w = st.work, de2 = f.tipo === "talhao" ? w.talhoes : w.exps, pa = t.value === "talhao" ? w.talhoes : w.exps;
           de2.splice(de2.indexOf(src), 1);
           pa.push(src);
@@ -2413,7 +2646,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
         const r = await escolha2("Excluir do mapa?", esc(f.n), ["Excluir"], true);
         if (r !== 0) return;
         const w = st.work;
-        [w.talhoes, w.exps, w.pts].forEach((a) => {
+        [w.talhoes, w.exps, w.pts, w.vias || []].forEach((a) => {
           const i = a.indexOf(src);
           if (i >= 0) a.splice(i, 1);
         });
@@ -2427,10 +2660,40 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
       onde();
       if (st.sel && !st.edit) ficha();
     };
+    function guiar() {
+      if (!st.alvo || !st.eu || st.calc) return;
+      if (st.alvo.q && st.alvo.tipo !== "via" && dentro2(st.eu, st.alvo.q)) {
+        st.rota = null;
+        return;
+      }
+      st.calc = true;
+      ficha();
+      setTimeout(() => {
+        try {
+          st.rota = calcRota2(st.G, st.eu, st.alvo);
+        } catch (e) {
+          st.rota = null;
+        }
+        st.calc = false;
+        st.rotaT = Date.now();
+        if (MP === st) {
+          ficha();
+          pedir();
+        }
+      }, 30);
+    }
     st.aoGps = () => {
+      if (st.alvo && !st.edit && !st.calc) {
+        if (!st.rota) {
+          if (!st.rotaT || Date.now() - st.rotaT > 4e3) guiar();
+        } else {
+          const a = andamento2(st.rota, st.eu);
+          if (a.desvio > 18 && Date.now() - st.rotaT > 5e3) guiar();
+        }
+      }
       if (st.des && st.des.auto && st.eu) {
         const L = st.des.pts, ult = L.length ? G().P(L[L.length - 1]) : null;
-        if (!ult || Math.hypot(ult[0] - st.eu[0], ult[1] - st.eu[1]) > 3) {
+        if (!ult || Math.hypot(ult[0] - st.eu[0], ult[1] - st.eu[1]) > (st.des.tipo === "via" ? 6 : 3)) {
           L.push(G().I(st.eu));
           ficha();
         }
@@ -2650,7 +2913,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
  <div class="grid2" style="margin-top:8px">${S.sync.url ? '<button class="pri" id="sy">Sincronizar agora</button>' : ""}<button id="cfgs">${S.sync.url ? "Configurar" : "Ligar sincronização"}</button></div></div>
  <button class="pri" id="inst" style="width:100%;margin-top:8px">Instalar no celular / compartilhar com a equipe</button>
  <button class="ghost" id="cfg" style="width:100%;margin-top:8px">Alterar senha</button>
- <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 9</b> · 14/12/2026</p>
+ <p style="font-size:13px;color:var(--mute);margin-top:16px">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça backup ao final de cada dia de campo.<br><b>Versão 10</b> · 14/12/2026</p>
  <input type="file" id="fimp" accept=".json,application/json" hidden></div>`;
     bindTop2();
     document.querySelectorAll("[data-ex]").forEach((c) => c.onclick = () => go({ n: "exp", ex: c.dataset.ex }));
@@ -3312,7 +3575,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     };
     setTimeout(draw);
   };
-  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, hbuild = hbuild2, inflateRaw = inflateRaw2, unzip = unzip2, lerXlsx = lerXlsx2, dataSerial = dataSerial2, chaveParcela = chaveParcela2, detectarFicha = detectarFicha2, estrutura = estrutura2, codigoDe = codigoDe2, varDeRotulo = varDeRotulo2, codigoColuna = codigoColuna2, rotuloDaAba = rotuloDaAba2, unicoCodigo = unicoCodigo2, detectarAval = detectarAval2, assinatura = assinatura2, modeloPara = modeloPara2, escolherArquivos = escolherArquivos2, nomeDoArquivo = nomeDoArquivo2, fichaDe = fichaDe2, tratDaFicha = tratDaFicha2, linhasOrd = linhasOrd2, novaFicha = novaFicha2, dataDe = dataDe2, statusLinha = statusLinha2, sugerirModelos = sugerirModelos2, fichaHtml = fichaHtml2, bindFicha = bindFicha2, editarCabecalho = editarCabecalho2, editarLinha = editarLinha2, concluirLinhaSePronta = concluirLinhaSePronta2, criarAval = criarAval2, novaAval = novaAval2, novaAvalDeLinha = novaAvalDeLinha2, novaAvalManual = novaAvalManual2, sheetFicha = sheetFicha2, kmlParaMapa = kmlParaMapa2, mapaParaKml = mapaParaKml2, mapaAtual = mapaAtual2, expDoMapa = expDoMapa2, expDeArea = expDeArea2, areaDoExp = areaDoExp2, centroide = centroide2, prepMapa = prepMapa2, dentro = dentro2, rumo = rumo2, tileImg = tileImg2, tilesDaFazenda = tilesDaFazenda2, pararGps = pararGps2, mapa = mapa2, listaMapa = listaMapa2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, mesclarFicha = mesclarFicha2, importar = importar2, formExp = formExp2, exp = exp2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
+  var modelosPadrao = modelosPadrao2, expPadrao = expPadrao2, estadoInicial = estadoInicial2, save = save2, checkExpr = checkExpr2, evalExpr = evalExpr2, exprXL = exprXL2, plots = plots2, seq = seq2, getV = getV2, setV = setV2, filled = filled2, status = status2, indicadores = indicadores2, plotRes = plotRes2, avg = avg2, progresso = progresso2, tratNome = tratNome2, zip = zip2, workbook = workbook2, sheetName = sheetName2, ordinais = ordinais2, codigoEst = codigoEst2, sheetAval = sheetAval2, montarXlsx = montarXlsx2, b64 = b642, agendarSync = agendarSync2, textoSync = textoSync2, atualizaSync = atualizaSync2, formSync = formSync2, hbuild = hbuild2, inflateRaw = inflateRaw2, unzip = unzip2, lerXlsx = lerXlsx2, dataSerial = dataSerial2, chaveParcela = chaveParcela2, detectarFicha = detectarFicha2, estrutura = estrutura2, codigoDe = codigoDe2, varDeRotulo = varDeRotulo2, codigoColuna = codigoColuna2, rotuloDaAba = rotuloDaAba2, unicoCodigo = unicoCodigo2, detectarAval = detectarAval2, assinatura = assinatura2, modeloPara = modeloPara2, escolherArquivos = escolherArquivos2, nomeDoArquivo = nomeDoArquivo2, fichaDe = fichaDe2, tratDaFicha = tratDaFicha2, linhasOrd = linhasOrd2, novaFicha = novaFicha2, dataDe = dataDe2, statusLinha = statusLinha2, sugerirModelos = sugerirModelos2, fichaHtml = fichaHtml2, bindFicha = bindFicha2, editarCabecalho = editarCabecalho2, editarLinha = editarLinha2, concluirLinhaSePronta = concluirLinhaSePronta2, criarAval = criarAval2, novaAval = novaAval2, novaAvalDeLinha = novaAvalDeLinha2, novaAvalManual = novaAvalManual2, sheetFicha = sheetFicha2, kmlParaMapa = kmlParaMapa2, mapaParaKml = mapaParaKml2, mapaAtual = mapaAtual2, expDoMapa = expDoMapa2, expDeArea = expDeArea2, areaDoExp = areaDoExp2, centroide = centroide2, prepMapa = prepMapa2, dentro = dentro2, rumo = rumo2, tileImg = tileImg2, tilesDaFazenda = tilesDaFazenda2, gradeRotas = gradeRotas2, simplifica = simplifica2, calcRota = calcRota2, distSeg = distSeg2, andamento = andamento2, pararGps = pararGps2, mapa = mapa2, listaMapa = listaMapa2, modal = modal2, fechar = fechar2, escolha = escolha2, toast = toast2, pedirSenha = pedirSenha2, top = top2, bindTop = bindTop2, render = render2, home = home2, mesclarDados = mesclarDados2, mesclarFicha = mesclarFicha2, importar = importar2, formExp = formExp2, exp = exp2, aval = aval2, entry = entry2, results = results2, modelos = modelos2, formModelo = formModelo2;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
@@ -3887,7 +4150,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     }).catch(() => {
     });
   }
-  window.__PROCAFE__ = { kmlParaMapa: kmlParaMapa2, mapaParaKml: mapaParaKml2, montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, lerXlsx: lerXlsx2, detectarAval: detectarAval2, detectarFicha: detectarFicha2, inflateRaw: inflateRaw2, get S() {
+  window.__PROCAFE__ = { calcRota: calcRota2, prepMapa: prepMapa2, mapaAtual: mapaAtual2, kmlParaMapa: kmlParaMapa2, mapaParaKml: mapaParaKml2, montarXlsx: montarXlsx2, plotRes: plotRes2, evalExpr: evalExpr2, exprXL: exprXL2, lerXlsx: lerXlsx2, detectarAval: detectarAval2, detectarFicha: detectarFicha2, inflateRaw: inflateRaw2, get S() {
     return S;
   } };
 }
