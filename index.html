@@ -2961,7 +2961,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
     const f = { home: home2, exp: exp2, aval: aval2, entry: entry2, results: results2, modelos: modelos2, mapa: mapa2 }[view.n];
     f();
   }, home2 = function() {
-    const L = S.experimentos, emAnd = L.reduce((n, ex) => n + ex.avaliacoes.filter((a) => !a.concluida).length, 0);
+    const L = S.experimentos.slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base", numeric: true })), emAnd = L.reduce((n, ex) => n + ex.avaliacoes.filter((a) => !a.concluida).length, 0);
     const sdot = !S.sync.url ? "" : syncErro ? "err" : "ok";
     $("#app").innerHTML = top2("Avaliações de Campo", "Fundação Procafé").replace("<h1>", '<img class="logo" alt="" src="' + LOGO + '"><h1>') + `<div class="wrap">
  <div class="stat"><span>${(unlocked ? IC.unlock : IC.lock).replace('class="i"', 'class="i" style="width:15px;height:15px"')}${unlocked ? "Configurações liberadas" : "Configurações protegidas por senha"}</span>
@@ -2981,7 +2981,7 @@ ${m.limite ? pm("Fazenda (limite)", "", pol(m.limite), "lim") : ""}<Folder><name
  <div class="grid2" style="margin-top:12px">${S.sync.url ? `<button class="pri" id="sy">${ic("sync")}Sincronizar agora</button>` : ""}<button id="cfgs">${S.sync.url ? ic("edit") + "Configurar" : ic("sync") + "Ligar sincronização"}</button></div></div>
  <div class="sec">Aparelho</div>
  <div class="grid2"><button id="inst">${ic("phone")}Instalar e compartilhar</button><button id="bk">${ic("download")}Backup completo</button><button id="cfg">${ic("key")}Alterar senha</button></div>
- <p class="foot">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça um backup ao final de cada dia de campo.<br>Versão 12 · 15/12/2026</p>
+ <p class="foot">Os dados ficam salvos neste aparelho e funcionam sem internet. Faça um backup ao final de cada dia de campo.<br>Versão 13 · 15/12/2026</p>
  <input type="file" id="fimp" accept=".json,application/json" hidden></div>`;
     bindTop2();
     document.querySelectorAll("[data-ex]").forEach((c) => c.onclick = () => go({ n: "exp", ex: c.dataset.ex }));
